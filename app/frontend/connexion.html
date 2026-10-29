@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta http-equiv="X-UA-Compatible" content="ie=edge">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self';">
+    <meta http-equiv="X-Content-Type-Options" content="nosniff">
+    <meta http-equiv="X-Frame-Options" content="DENY">
+    <meta http-equiv="X-XSS-Protection" content="1; mode=block">
+    <meta name="referrer" content="strict-origin-when-cross-origin">
+    <title>Connexion</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); min-height: 100vh; display: flex; align-items: center; justify-content: center; }
+        .login-container { background: white; border-radius: 12px; box-shadow: 0 20px 60px rgba(0,0,0,0.3); padding: 48px; max-width: 420px; width: 90%; }
+        .logo { text-align: center; margin-bottom: 32px; }
+        .logo-circle { width: 64px; height: 64px; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); border-radius: 12px; display: flex; align-items: center; justify-content: center; color: white; font-size: 28px; font-weight: bold; margin: 0 auto 16px; }
+        h1 { font-size: 24px; font-weight: 600; margin-bottom: 8px; color: #1a202c; text-align: center; }
+        .subtitle { font-size: 14px; color: #718096; text-align: center; margin-bottom: 32px; }
+        .form-group { margin-bottom: 20px; }
+        label { display: block; font-size: 13px; font-weight: 600; color: #2d3748; text-transform: uppercase; margin-bottom: 8px; letter-spacing: 0.5px; }
+        input[type="email"], input[type="password"] { width: 100%; padding: 12px 16px; border: 1px solid #cbd5e0; border-radius: 8px; font-size: 14px; transition: border-color 0.2s; }
+        input[type="email"]:focus, input[type="password"]:focus { outline: none; border-color: #667eea; box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1); }
+        .submit-btn { width: 100%; padding: 12px; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; border: none; border-radius: 8px; font-size: 14px; font-weight: 600; cursor: pointer; transition: transform 0.2s, box-shadow 0.2s; margin-top: 24px; }
+        .submit-btn:hover { transform: translateY(-2px); box-shadow: 0 10px 20px rgba(102, 126, 234, 0.3); }
+        .submit-btn:active { transform: translateY(0); }
+        .submit-btn:disabled { opacity: 0.6; cursor: not-allowed; }
+        .alert { padding: 12px; border-radius: 8px; margin-bottom: 20px; font-size: 13px; display: none; }
+        .alert.error { background: #fed7d7; color: #c53030; border: 1px solid #fc8181; }
+        .alert.info { background: #bee3f8; color: #2c5282; border: 1px solid #90cdf4; }
+        .loading { display: none; text-align: center; color: #718096; font-size: 13px; }
+        .loading.show { display: block; }
+        .footer { text-align: center; font-size: 12px; color: #a0aec0; margin-top: 32px; }
+    </style>
+</head>
+<body>
+
+    <div class="login-container">
+        <div class="logo">
+            <div class="logo-circle" id="appLogo">GN</div>
+            <h1 id="appTitle">Mon outil d'accueil</h1>
+            <p class="subtitle">Espace sécurisé — Assistant maternel</p>
+        </div>
+
+        <div id="alert" class="alert"></div>
+
+        <form id="loginForm" method="post" action="/auth/login" novalidate>
+            <div class="form-group">
+                <label for="email">Adresse Email</label>
+                <input 
+                    type="email" 
+                    id="email" 
+                    name="email" 
+                    required 
+                    autocomplete="email"
+                    placeholder="exemple@email.com"
+                >
+            </div>
+
+            <div class="form-group">
+                <label for="password">Mot de passe</label>
+                <input 
+                    type="password" 
+                    id="password" 
+                    name="password" 
+                    required 
+                    autocomplete="current-password"
+                    placeholder="••••••••"
+                >
+            </div>
+
+            <div class="form-group" id="codeGroup" style="display:none;">
+                <label for="totpCode">Code d'authentification (2FA)</label>
+                <input 
+                    type="text" 
+                    id="totpCode" 
+                    name="totpCode" 
+                    inputmode="numeric" 
+                    autocomplete="one-time-code"
+                    placeholder="Code à 6 chiffres de votre application"
+                >
+                <p style="font-size:12px; color:#718096; margin-top:6px;">Saisissez le code actuel de votre application TOTP (Google Authenticator, etc.)</p>
+            </div>
+
+            <button type="submit" id="submitBtn" class="submit-btn">
+                Se connecter
+            </button>
+
+            <div class="loading" id="loading">
+                ⏳ Vérification en cours...
+            </div>
+        </form>
+
+        <div class="footer">
+            <p>Version <span id="publicVersion">2.1</span> | Données chiffrées et sécurisées</p>
+        </div>
+    </div>
+
+    <script>
+        // ========================================================================
+        // S̉ۡCURIT̉ۡ: Obfuscation basique + protection contre injections
+        // ========================================================================
+        
+        const CONFIG = { API_BASE: '' };
+        const UI = {};
+
+        // Charger la version publique pour l'afficher dans le footer
+        fetch('/api/public/version').then(r => r.json()).then(d => {
+            const el = document.getElementById('publicVersion');
+            if (el && d && d.version) el.textContent = d.version;
+        }).catch(() => {});
+        
+        function sanitize(str) {
+            if (typeof str !== 'string') return '';
+            const div = document.createElement('div');
+            div.textContent = str;
+            return div.innerHTML;
+        }
+        
+        function showAlert(message, type = 'error') {
+            const alert = document.getElementById('alert');
+            if (!alert) return;
+            alert.textContent = sanitize(message);
+            alert.className = 'alert ' + (type === 'error' ? 'error' : 'info');
+            alert.style.display = 'block';
+        }
+        
+        function hideAlert() {
+            const alert = document.getElementById('alert');
+            if (alert) alert.style.display = 'none';
+        }
+        
+        function setLoading(loading) {
+            const btn = document.getElementById('submitBtn');
+            const spinner = document.getElementById('loading');
+            if (btn) btn.disabled = loading;
+            if (spinner) spinner.classList.toggle('show', loading);
+        }
+        
+        async function handleLogin(e) {
+            e.preventDefault();
+            console.log('[login] soumission interceptée, envoi à /auth/login');
+            hideAlert();
+            
+            const emailInput = document.getElementById('email');
+            const passwordInput = document.getElementById('password');
+            
+            if (!emailInput || !passwordInput) return;
+            
+            const email = emailInput.value.trim();
+            const password = passwordInput.value;
+            
+            // Validation basique côté client (JAMAIS faire confiance à ça)
+            if (!email || !password) {
+                showAlert('Email et mot de passe requis', 'error');
+                return;
+            }
+            
+            if (email.length > 254 || password.length > 256) {
+                showAlert('Données invalides', 'error');
+                return;
+            }
+            
+            const codeGroup = document.getElementById('codeGroup');
+            const codeInput = document.getElementById('totpCode');
+            const includeCode = codeGroup && codeGroup.style.display !== 'none' && codeInput && codeInput.value.trim() !== '';
+            const totpPayload = includeCode ? { email, password, totp_code: codeInput.value.trim() } : { email, password };
+            
+            setLoading(true);
+            
+            try {
+                const response = await fetch(CONFIG.API_BASE + '/auth/login', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Accept': 'application/json'
+                    },
+                    body: JSON.stringify(totpPayload),
+                    credentials: 'same-origin'
+                });
+                
+                if (!response.ok) {
+                    const data = await response.json().catch(() => ({}));
+                    const msg = (data.detail || 'Identifiants incorrects').toString();
+                    // Le serveur réclame un code TOTP (2FA activée sur ce compte) : on affiche le champ.
+                    if (response.status === 403 && /totp|2fa|authentification/i.test(msg)) {
+                        const grp = document.getElementById('codeGroup');
+                        if (grp) grp.style.display = 'block';
+                        const ci = document.getElementById('totpCode');
+                        if (ci) { ci.focus(); ci.required = true; }
+                        showAlert('Ce compte est protégé par la double authentification : saisissez votre code de connexion.', 'info');
+                    } else {
+                        showAlert(sanitize(msg), 'error');
+                    }
+                    setLoading(false);
+                    return;
+                }
+                
+                const data = await response.json();
+                
+                // Valider la réponse
+                if (!data.access_token || !data.user_id || !data.role) {
+                    showAlert('Réponse du serveur invalide', 'error');
+                    setLoading(false);
+                    return;
+                }
+                
+                // Stocker le token en SessionStorage (pas localStorage!)
+                // SessionStorage = supprimé à la fermeture du navigateur
+                try {
+                    window.sessionStorage.setItem('token', data.access_token);
+                    window.sessionStorage.setItem('user_id', data.user_id);
+                    window.sessionStorage.setItem('role', data.role);
+                    window.sessionStorage.setItem('email', data.email);
+                    if (data.family_id) {
+                        window.sessionStorage.setItem('family_id', data.family_id);
+                    }
+                } catch (e) {
+                    showAlert('Erreur: SessionStorage indisponible', 'error');
+                    setLoading(false);
+                    return;
+                }
+                
+                // Redirection selon le rôle
+                const redirect = data.role === 'admin' ? '/admin' : '/parent';
+                window.location.href = redirect;
+                
+            } catch (err) {
+                showAlert('Erreur de connexion. Vérifiez votre connexion internet.', 'error');
+                setLoading(false);
+            }
+        }
+        
+        // ========================================================================
+        // INITIALISATION
+        // ========================================================================
+        
+        document.addEventListener('DOMContentLoaded', function() {
+            console.log('[login] script chargé');
+            const form = document.getElementById('loginForm');
+            if (form) {
+                form.addEventListener('submit', handleLogin);
+            } else {
+                console.error('[login] formulaire introuvable');
+            }
+            fetch(CONFIG.API_BASE + '/api/public/config').then(r => r.json()).then(cfg => {
+                if (cfg.tool_name) {
+                    document.getElementById('appTitle').textContent = cfg.tool_name;
+                    document.title = cfg.tool_name + ' — Connexion';
+                }
+                if (cfg.tool_icon) {
+                    const logo = document.getElementById('appLogo');
+                    if (logo) {
+                        logo.textContent = '';
+                        logo.style.backgroundImage = `url(${cfg.tool_icon})`;
+                        logo.style.backgroundSize = 'cover';
+                        logo.style.backgroundPosition = 'center';
+                    }
+                    let link = document.querySelector('link[rel="icon"]');
+                    if (!link) { link = document.createElement('link'); link.rel = 'icon'; document.head.appendChild(link); }
+                    link.href = cfg.tool_icon;
+                } else if (cfg.tool_initials) {
+                    const logo = document.getElementById('appLogo');
+                    if (logo) logo.textContent = cfg.tool_initials.toUpperCase();
+                }
+            }).catch(() => {});
+        });
+        
+        // Nettoyer les données sensibles quand l'utilisateur quitte la page
+        window.addEventListener('beforeunload', function() {
+            // Optionnel: garder la session si navigue vers /admin ou /parent
+            // Sinon c'est bon de laisser le sessionStorage
+        });
+    </script>
+
+</body>
+</html>

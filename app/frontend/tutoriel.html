@@ -1,0 +1,397 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Tutoriel — Mon outil d'accueil</title>
+    <script src="/vendor/tailwind.css"></script>
+    <script defer src="/vendor/mermaid.min.js"></script>
+    <style>
+        html { scroll-behavior: smooth; }
+        .md-table { border-collapse: collapse; width: 100%; margin: 1rem 0; font-size: 0.875rem; }
+        .md-table th { background: #eef2ff; color: #3730a3; text-align: left; }
+        .md-table th, .md-table td { border: 1px solid #e5e7eb; padding: 0.5rem 0.75rem; vertical-align: top; }
+        .md-table tr:nth-child(even) td { background: #f9fafb; }
+        .toc-link { display: block; padding: 0.25rem 0.5rem; border-radius: 0.375rem; font-size: 0.85rem; color: #4b5563; cursor: pointer; }
+        .toc-link:hover { background: #eef2ff; color: #3730a3; }
+        .toc-link.active { background: #eef2ff; color: #4338ca; font-weight: 600; }
+        .toc-sub { margin-left: 0.9rem; font-size: 0.78rem; color: #6b7280; }
+        .md-content h2 { font-size: 1.5rem; font-weight: 700; color: #312e81; margin: 2.2rem 0 0.8rem; padding-bottom: 0.35rem; border-bottom: 2px solid #c7d2fe; scroll-margin-top: 5rem; }
+        .md-content h3 { font-size: 1.15rem; font-weight: 700; color: #4338ca; margin: 1.5rem 0 0.6rem; scroll-margin-top: 5rem; }
+        .md-content h4 { font-size: 1rem; font-weight: 700; color: #111827; margin: 1.1rem 0 0.5rem; scroll-margin-top: 5rem; }
+        .md-content p { margin: 0.55rem 0; line-height: 1.65; }
+        .md-content ul, .md-content ol { margin: 0.55rem 0 0.55rem 1.4rem; line-height: 1.65; }
+        .md-content ul { list-style: disc; }
+        .md-content ol { list-style: decimal; }
+        .md-content ul ul { list-style: circle; margin-top: 0.15rem; margin-bottom: 0.15rem; }
+        .md-content li { margin: 0.18rem 0; }
+        .md-content code { background: #f3f4f6; border: 1px solid #e5e7eb; border-radius: 0.25rem; padding: 0.06rem 0.32rem; font-size: 0.84em; color: #7c2d12; }
+        .md-content pre { background: #1e293b; color: #e2e8f0; border-radius: 0.5rem; padding: 0.9rem 1.1rem; overflow-x: auto; margin: 0.8rem 0; font-size: 0.84rem; line-height: 1.5; }
+        .md-content pre code { background: none; border: none; color: inherit; padding: 0; }
+        .md-content a { color: #4338ca; text-decoration: underline; }
+        .md-content hr { border-color: #e5e7eb; margin: 1.6rem 0; }
+        .md-content strong { color: #111827; }
+        .view-parent .md-content h2 { font-size: 1.25rem; }
+        .view-parent .md-content h3 { font-size: 1.05rem; }
+        .view-parent .md-content p, .view-parent .md-content li { font-size: 0.95rem; }
+        .view-parent #tocSidebar { display: none; }
+    </style>
+</head>
+<body class="bg-gray-50 min-h-screen">
+    <nav class="bg-indigo-700 text-white sticky top-0 z-40 shadow-md">
+        <div class="max-w-7xl mx-auto px-4 py-3 flex items-center justify-between">
+            <div class="flex items-center space-x-3">
+                <button id="menuBtn" class="md:hidden bg-white bg-opacity-10 hover:bg-opacity-20 p-2 rounded" title="Sommaire"><svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" d="M4 6h16M4 12h16M4 18h16"/></svg></button>
+                <h1 class="text-base sm:text-lg font-bold">Tutoriel</h1>
+            </div>
+            <div class="flex items-center space-x-2">
+                <button id="toggleTutorielView" class="bg-white text-indigo-700 hover:bg-indigo-50 px-3 py-1.5 rounded text-sm font-medium">Vue parent</button>
+                <a id="retourLink" href="/admin.html" class="bg-white text-indigo-700 hover:bg-indigo-50 px-3 sm:px-4 py-1.5 rounded text-sm font-medium">Retour à l'outil</a>
+            </div>
+        </div>
+    </nav>
+
+    <div class="max-w-7xl mx-auto px-4 flex">
+        <aside id="tocSidebar" class="hidden md:block w-72 shrink-0">
+            <div class="sticky top-16 max-h-[calc(100vh-5rem)] overflow-y-auto py-6 pr-2">
+                <p class="text-xs font-semibold uppercase tracking-wider text-indigo-400 mb-2 px-2">Sommaire</p>
+                <nav id="tocNav"></nav>
+            </div>
+        </aside>
+
+        <main class="flex-1 min-w-0 bg-white shadow-sm rounded-lg my-6 px-5 sm:px-8 py-6">
+            <div id="loading" class="text-center text-gray-500 py-20">Chargement du tutoriel…</div>
+            <div id="errorBox" class="hidden bg-red-50 border border-red-200 text-red-700 rounded-lg p-4 my-6 text-sm"></div>
+            <article id="content" class="md-content max-w-none hidden"></article>
+        </main>
+    </div>
+
+<script>
+(function () {
+    'use strict';
+
+    var headings = [];
+
+    function esc(s) {
+        return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    }
+
+    function slugify(text, idx) {
+        var base = text.toLowerCase()
+            .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+            .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+        return 's-' + idx + '-' + (base || 'titre');
+    }
+
+    function inline(s) {
+        var out = esc(s);
+        out = out.replace(/`([^`]+)`/g, function (m, c) { return '<code>' + c + '</code>'; });
+        out = out.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+        out = out.replace(/\*([^*\n]+)\*/g, '<em>$1</em>');
+        out = out.replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>');
+        return out;
+    }
+
+    function isTableSep(line) {
+        return /^\s*\|?\s*:?-{2,}/.test(line) && line.indexOf('-') !== -1 && line.indexOf('|') !== -1;
+    }
+
+    function splitRow(line) {
+        var t = line.trim();
+        if (t.charAt(0) === '|') { t = t.slice(1); }
+        if (t.charAt(t.length - 1) === '|') { t = t.slice(0, -1); }
+        return t.split('|').map(function (c) { return c.trim(); });
+    }
+
+    function render(md) {
+        var lines = md.replace(/\r\n/g, '\n').split('\n');
+        var html = [];
+        var i = 0;
+        var hIdx = 0;
+
+        while (i < lines.length) {
+            var line = lines[i];
+
+            if (/^```/.test(line)) {
+                var buf = [];
+                var lang = line.replace(/^```/, '').trim();
+                i++;
+                while (i < lines.length && !/^```/.test(lines[i])) { buf.push(lines[i]); i++; }
+                i++;
+                if (lang === 'mermaid') {
+                    html.push('<div class="mermaid">' + esc(buf.join('\n')) + '</div>');
+                } else {
+                    html.push('<pre><code>' + esc(buf.join('\n')) + '</code></pre>');
+                }
+                continue;
+            }
+
+            if (/^\s*$/.test(line)) { i++; continue; }
+
+            if (/^---+\s*$/.test(line)) { html.push('<hr>'); i++; continue; }
+
+            var h = line.match(/^(#{1,4})\s+(.*)$/);
+            if (h) {
+                var level = h[1].length;
+                var text = h[2].trim();
+                var id = '';
+                if (level >= 2 && level <= 3) {
+                    id = slugify(text, hIdx);
+                    hIdx++;
+                    headings.push({ id: id, level: level, text: text });
+                    html.push('<h' + level + ' id="' + id + '">' + inline(text) + '</h' + level + '>');
+                } else if (level === 1) {
+                    html.push('<h2>' + inline(text) + '</h2>');
+                } else {
+                    html.push('<h4>' + inline(text) + '</h4>');
+                }
+                i++;
+                continue;
+            }
+
+            if (line.indexOf('|') !== -1 && i + 1 < lines.length && isTableSep(lines[i + 1])) {
+                var header = splitRow(line);
+                i += 2;
+                var rows = [];
+                while (i < lines.length && lines[i].indexOf('|') !== -1 && !/^\s*$/.test(lines[i])) {
+                    rows.push(splitRow(lines[i]));
+                    i++;
+                }
+                var t = ['<table class="md-table"><thead><tr>'];
+                header.forEach(function (c) { t.push('<th>' + inline(c) + '</th>'); });
+                t.push('</tr></thead><tbody>');
+                rows.forEach(function (r) {
+                    t.push('<tr>');
+                    header.forEach(function (_, ci) { t.push('<td>' + inline(r[ci] || '') + '</td>'); });
+                    t.push('</tr>');
+                });
+                t.push('</tbody></table>');
+                html.push(t.join(''));
+                continue;
+            }
+
+            var li = line.match(/^(\s*)[-*]\s+(.*)$/);
+            if (li) {
+                var baseIndent = li[1].length;
+                html.push(buildList(lines, i, baseIndent).html);
+                i = buildList(lines, i, baseIndent).next;
+                continue;
+            }
+
+            var ol = line.match(/^\s*\d+[.)]\s+/);
+            if (ol) {
+                var res = buildOrdered(lines, i);
+                html.push(res.html);
+                i = res.next;
+                continue;
+            }
+
+            html.push('<p>' + inline(line) + '</p>');
+            i++;
+        }
+        return html.join('\n');
+    }
+
+    function buildList(lines, start, indent) {
+        var items = [];
+        var j = start;
+        while (j < lines.length) {
+            var m = lines[j].match(/^(\s*)[-*]\s+(.*)$/);
+            if (!m) { break; }
+            var curIndent = m[1].length;
+            if (curIndent > indent) {
+                var sub = buildList(lines, j, curIndent);
+                items.push({ text: '', subHtml: sub.html });
+                j = sub.next;
+            } else if (curIndent < indent) {
+                break;
+            } else {
+                items.push({ text: m[2], subHtml: '' });
+                j++;
+            }
+        }
+        var out = ['<ul>'];
+        items.forEach(function (it) {
+            if (it.subHtml) {
+                out.push('<li>' + it.subHtml + '</li>');
+            } else {
+                out.push('<li>' + inline(it.text) + '</li>');
+            }
+        });
+        out.push('</ul>');
+        return { html: out.join(''), next: j };
+    }
+
+    function buildOrdered(lines, start) {
+        var out = ['<ol>'];
+        var j = start;
+        while (j < lines.length && /^\s*\d+[.)]\s+/.test(lines[j])) {
+            out.push('<li>' + inline(lines[j].replace(/^\s*\d+[.)]\s+/, '')) + '</li>');
+            j++;
+        }
+        out.push('</ol>');
+        return { html: out.join(''), next: j };
+    }
+
+    function buildToc() {
+        var nav = document.getElementById('tocNav');
+        var frag = document.createDocumentFragment();
+        headings.forEach(function (hd) {
+            var a = document.createElement('a');
+            a.className = 'toc-link' + (hd.level === 3 ? ' toc-sub' : '');
+            a.setAttribute('data-target', hd.id);
+            a.textContent = hd.text;
+            a.addEventListener('click', function () {
+                var el = document.getElementById(hd.id);
+                if (el) { el.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+                closeMobileToc();
+            });
+            frag.appendChild(a);
+        });
+        nav.appendChild(frag);
+    }
+
+    function updateActive() {
+        var links = document.querySelectorAll('.toc-link');
+        var currentId = '';
+        var scrollTop = window.scrollY + 90;
+        headings.forEach(function (hd) {
+            var el = document.getElementById(hd.id);
+            if (el && el.offsetTop <= scrollTop) { currentId = hd.id; }
+        });
+        links.forEach(function (lk) {
+            if (lk.getAttribute('data-target') === currentId) { lk.classList.add('active'); }
+            else { lk.classList.remove('active'); }
+        });
+    }
+
+    function closeMobileToc() {
+        var sb = document.getElementById('tocSidebar');
+        if (window.innerWidth < 768) { sb.classList.add('hidden'); }
+    }
+
+    function forcedByURL() {
+        return /[?&#]vue=parent/.test(window.location.search + window.location.hash) ||
+            /[?&#]role=parent/.test(window.location.search + window.location.hash);
+    }
+
+    // Mode parent : décidé par l'URL, sinon par le rôle du compte connecté, sinon par défaut
+    // S̉ۼR (sans jeton on n'expose jamais le manuel complet de l'assmat).
+    function resolveParentMode() {
+        if (forcedByURL()) { return Promise.resolve(true); }
+        var token = window.sessionStorage.getItem('token');
+        if (!token) { return Promise.resolve(true); }
+        return fetch('api/account/me', {
+            headers: { 'Authorization': 'Bearer ' + token }
+        }).then(function (r) {
+            if (!r.ok) { return true; }
+            return r.json().then(function (d) { return (d.role || 'admin') === 'parent'; });
+        }).catch(function () { return true; });
+    }
+
+    function applyParentUI() {
+        var toggleBtn = document.getElementById('toggleTutorielView');
+        if (toggleBtn) { toggleBtn.classList.add('hidden'); }
+        var back = document.getElementById('retourLink');
+        if (back) {
+            back.href = '/parent.html';
+            back.textContent = 'Retour à mon espace';
+        }
+        document.body.classList.add('view-parent');
+        var sb = document.getElementById('tocSidebar');
+        if (sb) { sb.classList.add('hidden'); }
+    }
+
+    function extractParentSection(md) {
+        var lines = md.replace(/\r\n/g, '\n').split('\n');
+        var start = -1;
+        for (var i = 0; i < lines.length; i++) {
+            if (/^##\s*17b\./i.test(lines[i])) { start = i; break; }
+        }
+        if (start === -1) { return md; }
+        for (var j = start + 1; j < lines.length; j++) {
+            if (/^##\s*18\./i.test(lines[j])) {
+                return lines.slice(start, j).join('\n');
+            }
+        }
+        return lines.slice(start).join('\n');
+    }
+
+    function init() {
+        resolveParentMode().then(function (parentMode) {
+            window.__parentMode = parentMode;
+            if (parentMode) { applyParentUI(); }
+            fetch('mode_emploi.md')
+                .then(function (r) {
+                    if (!r.ok) { throw new Error('statut ' + r.status); }
+                    return r.text();
+                })
+                .then(function (md) {
+                    if (parentMode) { md = extractParentSection(md); }
+                    document.getElementById('loading').classList.add('hidden');
+                    var c = document.getElementById('content');
+                    c.innerHTML = render(md);
+                    c.classList.remove('hidden');
+                    buildToc();
+                    window.addEventListener('scroll', updateActive, { passive: true });
+                    updateActive();
+                    if (typeof mermaid !== 'undefined') {
+                        mermaid.initialize({ startOnLoad: false, theme: 'default' });
+                        mermaid.run({ querySelector: '.mermaid' });
+                    }
+                })
+                .catch(function (e) {
+                    document.getElementById('loading').classList.add('hidden');
+                    var box = document.getElementById('errorBox');
+                    box.textContent = "Impossible de charger le tutoriel (" + e.message + "). " +
+                        "Si vous venez de mettre l'outil à jour, fermez toutes ses fenêtres puis relancez Demarrer_outil.bat.";
+                    box.classList.remove('hidden');
+                });
+        });
+
+        document.getElementById('menuBtn').addEventListener('click', function () {
+            var sb = document.getElementById('tocSidebar');
+            sb.classList.toggle('hidden');
+            sb.classList.toggle('fixed');
+            sb.classList.toggle('inset-y-16');
+            sb.classList.toggle('left-0');
+            sb.classList.toggle('bg-white');
+            sb.classList.toggle('shadow-xl');
+            sb.classList.toggle('z-30');
+            sb.classList.toggle('px-4');
+        });
+
+        var isParentView = false;
+        document.getElementById('toggleTutorielView').addEventListener('click', function () {
+            if (window.__parentMode) { return; }
+            isParentView = !isParentView;
+            var c = document.getElementById('content');
+            if (!c) { return; }
+            document.body.classList.toggle('view-parent', isParentView);
+            this.textContent = isParentView ? 'Vue assistant(e)' : 'Vue parent';
+            var sections = c.querySelectorAll('h2, h3, h4');
+            sections.forEach(function (h) {
+                var id = h.id ? (' ' + decodeURIComponent(h.id)) : '';
+                var text = ' ' + (h.textContent || '').toLowerCase();
+                var parentOnly = /(\bbar|contact|accueil\b)/.test(text) ?
+                    /bar%C3%A8me|cmg|cmp|rentabilit%C3%A9|rapprochement|immobilisation|scan|code-barres|openfoodfacts|param%C3%A8tre|menu|stock|course|famille|dossier|devis|pr%C3%A9-inscription|cong%C3%A9s pay%C3%A9s|r%C3%A9glementaire|activi|th%C3%A8me|compte|immobilisation|sauv|s%C3%A9curit%C3%A9|d%C3%A9pannage|glossaire/.test(id + text) : false;
+                var hide = isParentView ? parentOnly : false;
+                h.style.display = hide ? 'none' : '';
+                var el = h.nextElementSibling;
+                while (el && el.tagName !== 'H2' && el.tagName !== 'H3' && el.tagName !== 'H4') {
+                    el.style.display = hide ? 'none' : '';
+                    el = el.nextElementSibling;
+                }
+            });
+        });
+    }
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', init);
+    } else {
+        init();
+    }
+})();
+</script>
+</body>
+</html>

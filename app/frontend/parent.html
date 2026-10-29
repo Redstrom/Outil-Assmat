@@ -1,0 +1,1244 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; font-src 'self' data:; frame-ancestors 'none'; base-uri 'self'; form-action 'self';">
+    <meta http-equiv="X-Content-Type-Options" content="nosniff">
+    <meta http-equiv="X-Frame-Options" content="DENY">
+    <title>Espace Parent</title>
+    <link rel="stylesheet" href="/vendor/tailwind.css">
+    <link rel="stylesheet" href="/vendor/fontawesome/css/all.min.css">
+    <style>
+        table { table-layout: fixed; }
+        table th, table td { word-break: break-word; }
+        table th { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        #loader.hidden, #errorScreen.hidden { display: none !important; }
+        .app-loading { display: flex; align-items: center; justify-content: center; height: 100vh; font-size: 18px; color: #667eea; }
+        .error-screen { background: #fed7d7; color: #c53030; padding: 32px; text-align: center; height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+        .tab-btn { flex-shrink: 0; }
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+        .z-\[100\] { z-index: 100; }
+        @media (max-width: 640px) {
+            input, select, textarea { font-size: 16px !important; }
+            button, .tab-btn { -webkit-tap-highlight-color: transparent; }
+        }
+    </style>
+</head>
+<body class="bg-gray-50" data-role="parent">
+
+    <!-- LOADER -->
+    <div class="app-loading" id="loader">
+        <div><i class="fas fa-spinner fa-spin mr-2"></i>Chargement de votre espace...</div>
+    </div>
+
+    <!-- ERROR SCREEN -->
+    <div class="error-screen hidden" id="errorScreen">
+        <i class="fas fa-lock text-5xl mb-4"></i>
+        <h1 class="text-2xl font-bold mb-2">Accès refusé</h1>
+        <p class="mb-4">Vous n'êtes pas autorisé à accéder à cette page ou votre session a expiré.</p>
+        <button onclick="logout()" class="bg-red-500 hover:bg-red-600 text-white px-6 py-2 rounded-lg">Retour au login</button>
+    </div>
+
+    <!-- MAIN APP (hidden until auth verified) -->
+    <div class="hidden" id="app">
+        <!-- PREVIEW BANNER (Vision parent depuis l'admin) -->
+        <div id="previewBanner" class="hidden bg-amber-400 text-amber-900 px-4 py-2 flex items-center justify-between shadow-md">
+            <div class="flex items-center text-sm font-medium">
+                <i class="fas fa-eye mr-2"></i>
+                <span><strong>Vision parent</strong> — Famille : <span id="previewFamilyName"></span> (aperçu admin)</span>
+            </div>
+            <button onclick="exitPreview()" class="bg-amber-600 hover:bg-amber-700 text-white px-4 py-1.5 rounded text-sm font-semibold">
+                <i class="fas fa-arrow-left mr-1"></i>Revenir à la vue admin
+            </button>
+        </div>
+
+        <!-- NAVBAR -->
+        <nav class="bg-indigo-600 text-white shadow-md">
+            <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex items-center justify-between flex-wrap gap-y-3">
+                <div class="flex items-center space-x-3">
+                    <div class="bg-white text-indigo-600 p-2 rounded-lg font-bold" id="appLogo">GN</div>
+                    <h1 class="text-lg sm:text-xl font-bold" id="appTitle">Espace Parent</h1>
+                </div>
+                <div class="flex items-center space-x-2 sm:space-x-4">
+                    <span id="userEmail" class="text-sm text-indigo-100 hidden sm:inline"></span>
+                    <a href="/tutoriel.html?vue=parent" target="_blank" rel="noopener" class="bg-indigo-500 hover:bg-indigo-400 px-3 sm:px-4 py-2 rounded text-sm font-medium text-white">
+                        <i class="fas fa-book-open mr-1"></i>Mode d'emploi
+                    </a>
+                    <button onclick="logout()" class="bg-red-500 hover:bg-red-600 px-3 sm:px-4 py-2 rounded text-sm font-medium">
+                        <i class="fas fa-sign-out-alt mr-1"></i>Déconnexion
+                    </button>
+                </div>
+            </div>
+        </nav>
+
+        <!-- CONTENT -->
+        <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+
+            <div class="mb-8">
+                <h2 class="text-2xl font-bold text-gray-900 mb-2">Bienvenue à votre espace</h2>
+                <p class="text-gray-600">Consultez les informations relatives à vos enfants en garde</p>
+            </div>
+
+            <!-- TABS -->
+            <div class="bg-white rounded-lg shadow-sm border border-gray-100">
+                <div class="border-b border-gray-100 flex overflow-x-auto no-scrollbar whitespace-nowrap">
+                    <button onclick="switchTab('presentation')" class="tab-btn px-6 py-4 font-medium text-sm border-b-2 border-indigo-600 text-indigo-600">
+                        <i class="fas fa-home mr-2"></i>Présentation
+                    </button>
+                    <button onclick="switchTab('family')" class="tab-btn px-6 py-4 font-medium text-sm border-b-2 border-transparent text-gray-600 hover:text-indigo-600">
+                        <i class="fas fa-users mr-2"></i>Famille
+                    </button>
+                    <button onclick="switchTab('finances')" class="tab-btn px-6 py-4 font-medium text-sm border-b-2 border-transparent text-gray-600 hover:text-indigo-600">
+                        <i class="fas fa-euro-sign mr-2"></i>Finances
+                    </button>
+                    <button onclick="switchTab('carnet')" class="tab-btn px-6 py-4 font-medium text-sm border-b-2 border-transparent text-gray-600 hover:text-indigo-600">
+                        <i class="fas fa-book mr-2"></i>Carnet & documents
+                    </button>
+                    <button onclick="switchTab('account')" class="tab-btn px-6 py-4 font-medium text-sm border-b-2 border-transparent text-gray-600 hover:text-indigo-600">
+                        <i class="fas fa-user mr-2"></i>Mon compte
+                    </button>
+                </div>
+
+                <div class="p-6">
+                    <!-- TAB: PRESENTATION -->
+                    <div id="tab-presentation" class="tab-content">
+                        <div id="presentation-content">
+                            <p class="text-gray-500">Chargement...</p>
+                        </div>
+                    </div>
+
+                     <!-- TAB: FAMILY (children + contacts) -->
+                     <div id="tab-family" class="tab-content hidden">
+                         <h3 class="text-lg font-bold mb-4">Informations de vos enfants</h3>
+                         <div id="children-list">
+                             <p class="text-gray-500">Chargement...</p>
+                         </div>
+                         <h3 class="text-lg font-bold mt-8 mb-4">Contacts autorisés</h3>
+                         <div id="contacts-list"><p class="text-gray-500">Chargement...</p></div>
+                     </div>
+
+                     <!-- TAB: FINANCES (reports + payments) -->
+                     <div id="tab-finances" class="tab-content hidden">
+                         <h3 class="text-lg font-bold mb-4">Relevés d'heures mensuels</h3>
+                         <div class="mb-4 flex space-x-2">
+                             <select id="reportMonth" class="border border-gray-300 rounded-lg px-4 py-2 text-sm">
+                                 <option value="">Sélectionner un mois</option>
+                             </select>
+                             <button onclick="generateReport()" class="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-lg text-sm font-medium">
+                                 <i class="fas fa-download mr-1"></i>Télécharger
+                             </button>
+                         </div>
+                         <div id="report-content">
+                             <p class="text-gray-500">Sélectionnez un mois pour voir le relevé</p>
+                         </div>
+                         <h3 class="text-lg font-bold mt-8 mb-1">Suivi des règlements</h3>
+                         <p class="text-sm text-gray-500 mb-4">Vue d'ensemble en lecture seule sur les 12 derniers mois.</p>
+                         <div id="payments-content"><p class="text-gray-500">Chargement...</p></div>
+                     </div>
+
+                     <!-- TAB: CARNET (carnet + documents + news) -->
+                     <div id="tab-carnet" class="tab-content hidden">
+                         <div class="flex items-center justify-between mb-4">
+                             <h3 class="text-lg font-bold">Carnet de correspondance</h3>
+                             <button onclick="switchTab('finances')" class="text-sm text-indigo-600 hover:text-indigo-800">Voir les documents partagés</button>
+                         </div>
+                         <p class="text-sm text-gray-500 mb-4">Calendrier des activités, thèmes, menus et notes de votre enfant.</p>
+                         <div id="carnet-tabs" class="flex flex-wrap gap-2 mb-4"></div>
+                         <div id="carnet-content" class="flex flex-col lg:flex-row gap-6">
+                             <div class="flex-1">
+                                 <div class="flex items-center justify-between mb-3">
+                                     <button onclick="carnetMonth(-1)" class="bg-gray-100 hover:bg-gray-200 text-gray-700 px-3 py-1.5 rounded text-sm"><i class="fas fa-chevron-left"></i></button>
+                                     <div class="text-lg font-bold text-gray-900" id="carnetMonthLabel">—</div>
+                                     <button onclick="carnetMonth(1)" class="bg-gray-100 hover:bg-gray-200 text-gray-700 px-3 py-1.5 rounded text-sm"><i class="fas fa-chevron-right"></i></button>
+                                 </div>
+                                 <div class="flex items-center justify-between mb-3">
+                                     <button onclick="carnetToday()" class="bg-indigo-600 hover:bg-indigo-700 text-white px-3 py-1.5 rounded text-sm"><i class="fas fa-calendar-day mr-1"></i>Aujourd'hui</button>
+                                     <span class="text-xs text-gray-500">La colonne de gauche indique le numéro de semaine</span>
+                                 </div>
+                                 <div id="carnet-calendar" class="space-y-3"><p class="text-gray-500">Chargement...</p></div>
+                             </div>
+                             <div class="lg:w-96">
+                                 <div id="carnet-detail" class="bg-white border border-gray-200 rounded-lg p-4">
+                                     <p class="text-sm text-gray-500">Cliquez sur un jour pour voir les informations.</p>
+                                 </div>
+                             </div>
+                         </div>
+
+                         <h3 class="text-lg font-bold mt-10 mb-1">Documents du dossier</h3>
+                         <p class="text-sm text-gray-500 mb-4">Documents partagés par votre assistante maternelle.</p>
+                         <div id="documents-content"><p class="text-gray-500">Chargement...</p></div>
+
+                         <h3 class="text-lg font-bold mt-8 mb-1">Nouveautés de la semaine</h3>
+                         <p class="text-sm text-gray-500 mb-4">Ce qui a changé depuis la semaine dernière.</p>
+                         <div id="news-content"><p class="text-gray-500">Chargement...</p></div>
+                         <button onclick="prepareNewsletter()" class="mt-4 bg-indigo-600 hover:bg-indigo-700 text-white text-sm px-4 py-2 rounded"><i class="fas fa-envelope mr-1"></i>Préparer un mail de rappel</button>
+                         <div id="newsletter-draft" class="mt-4 hidden bg-white border border-gray-200 rounded-lg p-4">
+                             <h4 class="font-bold text-gray-900 mb-2">Brouillon de mail</h4>
+                             <textarea id="newsletter-text" class="w-full border border-gray-300 rounded px-3 py-2 text-sm" rows="8"></textarea>
+                             <div class="mt-2 flex gap-2">
+                                 <button onclick="copyNewsletter()" class="bg-white border border-gray-300 hover:bg-gray-50 text-gray-700 text-sm px-3 py-1.5 rounded">Copier</button>
+                                 <button onclick="document.getElementById('newsletter-draft').classList.add('hidden')" class="bg-white border border-gray-300 hover:bg-gray-50 text-gray-700 text-sm px-3 py-1.5 rounded">Fermer</button>
+                             </div>
+                         </div>
+                     </div>
+
+                     <!-- TAB: ACCOUNT -->
+                     <div id="tab-account" class="tab-content hidden">
+                        <h3 class="text-lg font-bold mb-4">Gestion de compte</h3>
+                        <div class="space-y-4">
+                            <div class="border border-gray-200 rounded-lg p-4">
+                                <label class="block text-sm font-semibold text-gray-700 mb-2">Email</label>
+                                <p id="account-email" class="text-gray-900 font-mono text-sm bg-gray-50 p-2 rounded">-</p>
+                            </div>
+
+                            <div class="border border-gray-200 rounded-lg p-4">
+                                <h4 class="font-semibold text-gray-900 mb-3">Changer de mot de passe</h4>
+                                <form id="passwordForm" class="space-y-3">
+                                    <div>
+                                        <label class="block text-sm font-semibold text-gray-700 mb-1">Ancien mot de passe</label>
+                                        <input type="password" id="oldPassword" required class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm">
+                                    </div>
+                                    <div>
+                                        <label class="block text-sm font-semibold text-gray-700 mb-1">Nouveau mot de passe</label>
+                                        <input type="password" id="newPassword" required class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm">
+                                    </div>
+                                    <button type="submit" class="bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded-lg text-sm font-medium">
+                                        Changer le mot de passe
+                                    </button>
+                                </form>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <script>
+        // ========================================================================
+        // CONFIGURATION & S̉ۡCURIT̉ۡ
+        // ========================================================================
+        
+        const CONFIG = { API_BASE: '' };
+        let STATE = { token: null, user_id: null, role: null, email: null, family_id: null };
+
+        function showToast(message, type) {
+            const root = document.getElementById('toast-root');
+            if (!root) { window.__nativeAlert ? window.__nativeAlert(String(message)) : console.log(message); return; }
+            const colors = { success: 'bg-green-600 text-white', error: 'bg-red-600 text-white', info: 'bg-indigo-600 text-white' };
+            const icons = { success: 'fa-check-circle', error: 'fa-exclamation-circle', info: 'fa-info-circle' };
+            const t = document.createElement('div');
+            t.className = (colors[type] || colors.info) + ' text-white text-sm px-4 py-2 rounded-lg shadow-lg flex items-center gap-2 pointer-events-auto max-w-sm';
+            const ic = document.createElement('i');
+            ic.className = 'fas ' + (icons[type] || icons.info);
+            const sp = document.createElement('span');
+            sp.textContent = String(message);
+            t.appendChild(ic); t.appendChild(sp);
+            root.appendChild(t);
+            setTimeout(() => { t.style.transition = 'opacity .3s'; t.style.opacity = '0'; setTimeout(() => t.remove(), 300); }, 3200);
+        }
+        window.__nativeAlert = window.alert.bind(window);
+        window.alert = (msg) => showToast(msg, msg && /erreur/i.test(String(msg)) ? 'error' : 'success');
+        
+        function sanitize(str) {
+            if (typeof str !== 'string') return '';
+            const div = document.createElement('div');
+            div.textContent = str;
+            return div.innerHTML;
+        }
+        
+        function getHeaders() {
+            return {
+                'Content-Type': 'application/json',
+                'Accept': 'application/json',
+                'Authorization': `Bearer ${STATE.token}`
+            };
+        }
+        
+        // ========================================================================
+        // AUTH VERIFICATION
+        // ========================================================================
+        
+        async function verifyAuth() {
+            const urlParams = new URLSearchParams(window.location.search);
+            const isPreview = urlParams.get('preview') === '1';
+
+            // MODE APERÆU : l'admin consulte la vue parent d'une famille
+            if (isPreview) {
+                const token = window.sessionStorage.getItem('preview_token');
+                const user_id = window.sessionStorage.getItem('preview_user_id');
+                const family_id = window.sessionStorage.getItem('preview_family_id');
+                const email = window.sessionStorage.getItem('preview_email');
+                const family_name = window.sessionStorage.getItem('preview_family_name');
+
+                if (!token || !family_id) {
+                    showErrorScreen();
+                    return false;
+                }
+
+                STATE = { token, user_id: user_id || family_id, role: 'parent', email: email || 'apercu@famille', family_id };
+
+                // Bandeau d'aperçu + masquage des actions personnelles
+                document.getElementById('previewBanner').classList.remove('hidden');
+                document.getElementById('previewFamilyName').textContent = family_name || family_id;
+
+                const accountTab = document.querySelector('.tab-btn[onclick*="account"]');
+                if (accountTab) accountTab.classList.add('hidden');
+                const logoutBtn = document.querySelector('#app nav button[onclick="logout()"]');
+                if (logoutBtn) logoutBtn.classList.add('hidden');
+
+                document.getElementById('userEmail').textContent = 'Aperçu admin';
+
+                await loadChildren();
+                await populateReportMonths();
+                return true;
+            }
+
+            const token = window.sessionStorage.getItem('token');
+            const user_id = window.sessionStorage.getItem('user_id');
+            const role = window.sessionStorage.getItem('role');
+            const email = window.sessionStorage.getItem('email');
+            const family_id = window.sessionStorage.getItem('family_id');
+            
+            // Vérifier que c'est un PARENT
+            if (!token || !user_id || role !== 'parent' || !email || !family_id) {
+                showErrorScreen();
+                return false;
+            }
+            
+            STATE = { token, user_id, role, email, family_id };
+            
+            // Afficher l'email
+            const emailEl = document.getElementById('userEmail');
+            if (emailEl) emailEl.textContent = sanitize(email);
+            
+            document.getElementById('account-email').textContent = sanitize(email);
+            
+            // Charger les données
+            await loadChildren();
+            await populateReportMonths();
+            
+            return true;
+        }
+        
+        function showErrorScreen() {
+            document.getElementById('app').classList.add('hidden');
+            document.getElementById('loader').classList.add('hidden');
+            document.getElementById('errorScreen').classList.remove('hidden');
+        }
+        
+        function logout() {
+            window.sessionStorage.clear();
+            window.location.href = '/';
+        }
+
+        // Retour depuis la « Vision parent » : on nettoie uniquement les clés d'aperçu
+        // (la session admin dans admin.html reste intacte).
+        function exitPreview() {
+            window.sessionStorage.removeItem('preview_token');
+            window.sessionStorage.removeItem('preview_user_id');
+            window.sessionStorage.removeItem('preview_role');
+            window.sessionStorage.removeItem('preview_email');
+            window.sessionStorage.removeItem('preview_family_id');
+            window.sessionStorage.removeItem('preview_family_name');
+            window.location.href = '/admin';
+        }
+        
+        // ========================================================================
+        // NAVIGATION
+        // ========================================================================
+        
+        function switchTab(tabName) {
+            document.querySelectorAll('.tab-content').forEach(el => {
+                el.classList.add('hidden');
+            });
+            
+            const tabEl = document.getElementById(`tab-${tabName}`);
+            if (tabEl) tabEl.classList.remove('hidden');
+            
+            document.querySelectorAll('.tab-btn').forEach(btn => {
+                btn.classList.remove('border-indigo-600', 'text-indigo-600');
+                btn.classList.add('border-transparent', 'text-gray-600');
+            });
+            const activeBtn = [...document.querySelectorAll('.tab-btn')].find(b => b.getAttribute('onclick')?.includes(`'${tabName}'`));
+            if (activeBtn) {
+                activeBtn.classList.remove('border-transparent', 'text-gray-600');
+                activeBtn.classList.add('border-indigo-600', 'text-indigo-600');
+            }
+
+            if (tabName === 'family') {
+                loadChildren();
+                loadContactsParent();
+            }
+            if (tabName === 'finances') {
+                populateReportMonths();
+                loadPaymentsParent();
+            }
+            if (tabName === 'carnet') {
+                loadCarnetMonth();
+                loadDocumentsParent();
+            }
+            if (tabName === 'presentation') loadShowcaseParent();
+        }
+        
+        // ========================================================================
+        // LOAD DATA
+        // ========================================================================
+        
+        async function loadChildren() {
+            try {
+                const res = await fetch(CONFIG.API_BASE + '/api/children', {
+                    headers: getHeaders()
+                });
+                if (!res.ok) throw new Error('Failed');
+                
+                const children = await res.json();
+                const list = document.getElementById('children-list');
+                
+                if (!children.length) {
+                    list.innerHTML = '<p class="text-gray-500">Aucun enfant enregistré.</p>';
+                    return;
+                }
+                
+                list.innerHTML = children.map(c => `
+                    <div class="border border-gray-200 rounded-lg p-4 mb-4">
+                        <div>
+                            <h3 class="font-bold text-gray-900">${sanitize(c.first_name)} ${sanitize(c.last_name)}</h3>
+                            <p class="text-sm text-gray-600">Né(e) le: ${sanitize(c.birth_date)}</p>
+                            ${c.situation_handicap ? `
+                                <div class="mt-2 bg-orange-50 border border-orange-200 rounded p-2 flex items-center gap-2">
+                                    <i class="fas fa-exclamation-triangle text-orange-600 text-lg flex-shrink-0"></i>
+                                    <div>
+                                        <p class="text-xs font-semibold text-orange-800">Handicap / PAI</p>
+                                        <p class="text-xs text-orange-700">${c.profile && c.profile.handicap_nature ? sanitize(c.profile.handicap_nature) : 'Handicap signalé'}</p>
+                                    </div>
+                                </div>
+                            ` : ''}
+                            ${c.allergies && c.allergies.length > 0 ? `
+                                <div class="mt-3 bg-red-50 border border-red-200 rounded p-2">
+                                    <p class="text-xs font-semibold text-red-800">Allergies:</p>
+                                    <p class="text-sm text-red-700">${sanitize(c.allergies.join(', '))}</p>
+                                </div>
+                            ` : ''}
+                            ${c.preferences && c.preferences.length > 0 ? `
+                                <div class="mt-2 bg-blue-50 border border-blue-200 rounded p-2">
+                                    <p class="text-xs font-semibold text-blue-800">ℹ️ Préférences:</p>
+                                    <p class="text-sm text-blue-700">${sanitize(c.preferences.join(', '))}</p>
+                                </div>
+                            ` : ''}
+                        </div>
+                    </div>
+                `).join('');
+            } catch (err) {
+                console.error('Error loading children:', err);
+            }
+        }
+        
+        async function populateReportMonths() {
+            const select = document.getElementById('reportMonth');
+            const today = new Date();
+            
+            // Remplir les 12 derniers mois
+            for (let i = 0; i < 12; i++) {
+                const date = new Date(today.getFullYear(), today.getMonth() - i, 1);
+                const year = date.getFullYear();
+                const month = String(date.getMonth() + 1).padStart(2, '0');
+                const label = date.toLocaleDateString('fr-FR', { year: 'numeric', month: 'long' });
+                
+                const option = document.createElement('option');
+                option.value = `${year}-${month}`;
+                option.textContent = label.charAt(0).toUpperCase() + label.slice(1);
+                select.appendChild(option);
+            }
+        }
+        
+        async function generateReport() {
+            const select = document.getElementById('reportMonth');
+            const monthValue = select.value;
+            
+            if (!monthValue) {
+                alert('Veuillez sélectionner un mois');
+                return;
+            }
+            
+            const [year, month] = monthValue.split('-');
+            
+            try {
+                const res = await fetch(
+                    CONFIG.API_BASE + `/api/reports/monthly/${year}/${month}/${STATE.family_id}`,
+                    { headers: getHeaders() }
+                );
+                
+                if (!res.ok) throw new Error('Failed');
+                
+                const data = await res.json();
+                
+                // Afficher le relevé
+                const content = document.getElementById('report-content');
+                let html = `
+                    <div class="border border-gray-200 rounded-lg p-4 mb-4">
+                        <h4 class="font-bold text-gray-900 mb-3">${sanitize(data.family_name)} - ${sanitize(data.month)}</h4>
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-sm">
+                                <thead>
+                                    <tr class="border-b border-gray-300">
+                                        <th class="text-left py-2 px-2 font-semibold">Enfant</th>
+                                        <th class="text-right py-2 px-2 font-semibold">Heures</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                `;
+                
+                data.children.forEach(child => {
+                    html += `
+                        <tr class="border-b border-gray-200">
+                            <td class="py-2 px-2">${sanitize(child.name)}</td>
+                            <td class="text-right py-2 px-2 font-mono">${child.total_hours}h</td>
+                        </tr>
+                    `;
+                });
+                
+                html += `
+                            </tbody>
+                            <tfoot>
+                                <tr class="font-bold">
+                                    <td class="py-2 px-2">TOTAL</td>
+                                    <td class="text-right py-2 px-2 font-mono">${data.total_hours}h</td>
+                                </tr>
+                            </tfoot>
+                        </table>
+                    </div>
+                </div>
+                    <button onclick="downloadReportPDF()" class="bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded-lg text-sm font-medium">
+                        <i class="fas fa-file-pdf mr-1"></i>Télécharger en PDF
+                    </button>
+                `;
+                
+                content.innerHTML = html;
+            } catch (err) {
+                alert('Erreur: ' + err.message);
+            }
+        }
+        
+        async function downloadReportPDF() {
+            const select = document.getElementById('reportMonth');
+            const monthValue = select ? select.value : null;
+
+            if (!monthValue) {
+                alert('Veuillez sélectionner un mois');
+                return;
+            }
+
+            const [year, month] = monthValue.split('-');
+            const url = CONFIG.API_BASE + `/api/reports/monthly/${year}/${month}/${STATE.family_id}/pdf`;
+
+            try {
+                const res = await fetch(url, { headers: getHeaders() });
+                if (!res.ok) {
+                    const data = await res.json().catch(() => ({}));
+                    throw new Error(data.detail || 'Erreur de génération du PDF');
+                }
+                const blob = await res.blob();
+                const a = document.createElement('a');
+                a.href = URL.createObjectURL(blob);
+                a.download = `releve-${monthValue}.pdf`;
+                document.body.appendChild(a);
+                a.click();
+                URL.revokeObjectURL(a.href);
+                a.remove();
+            } catch (err) {
+                alert('Erreur : ' + err.message);
+            }
+        }
+        
+        // ========================================================================
+        // CARNET DE CORRESPONDANCE
+        // ========================================================================
+
+        function fmtDate(d) {
+            return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+        }
+
+        function isoWeek(date) {
+            const d = new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()));
+            const dayNum = d.getUTCDay() || 7;
+            d.setUTCDate(d.getUTCDate() + 4 - dayNum);
+            const yearStart = new Date(Date.UTC(d.getUTCFullYear(), 0, 1));
+            return Math.ceil((((d - yearStart) / 86400000) + 1) / 7);
+        }
+
+        function fmtShort(d) {
+            return String(d.getDate()).padStart(2, '0') + '/' + String(d.getMonth() + 1).padStart(2, '0');
+        }
+
+        function monthWeeks(year, month) {
+            // month : 1-12. Semaines (lundi->dimanche) chevauchant le mois, avec numéro ISO et bornes.
+            const firstDay = new Date(year, month - 1, 1);
+            const lastDay = new Date(year, month, 0);
+            const mondayOffset = (firstDay.getDay() + 6) % 7;
+            const weeks = [];
+            let monday = new Date(year, month - 1, 1 - mondayOffset);
+            while (monday <= lastDay) {
+                const days = [];
+                for (let i = 0; i < 7; i++) {
+                    const d = new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + i);
+                    days.push({ date: d, inMonth: d >= firstDay && d <= lastDay });
+                }
+                weeks.push({ num: isoWeek(days[0].date), days });
+                monday = new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + 7);
+            }
+            return weeks;
+        }
+
+        const CARNET = {
+            year: new Date().getFullYear(),
+            month: new Date().getMonth(),
+            selected: null,
+            byDate: {},
+            agenda: { byDay: {}, capacity: 0 },
+            children: [],
+            childId: 'all'
+        };
+
+        async function loadCarnetMonth() {
+            const ym = CARNET.year + '-' + String(CARNET.month + 1).padStart(2, '0');
+            const label = new Date(CARNET.year, CARNET.month, 1).toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' });
+            document.getElementById('carnetMonthLabel').textContent = label.charAt(0).toUpperCase() + label.slice(1);
+            document.getElementById('carnet-calendar').innerHTML = '<p class="text-gray-500">Chargement...</p>';
+            CARNET.byDate = {};
+            try {
+                const cRes = await fetch(CONFIG.API_BASE + '/api/children', { headers: getHeaders() });
+                if (!cRes.ok) throw new Error('Failed');
+                const children = await cRes.json();
+                CARNET.children = children;
+                if (!children.some(c => c.id === CARNET.childId)) CARNET.childId = 'all';
+                renderCarnetTabs();
+                for (const child of children) {
+                    const res = await fetch(CONFIG.API_BASE + `/api/daily-logs?child_id=${child.id}&month=${ym}`, { headers: getHeaders() });
+                    if (!res.ok) continue;
+                    const data = await res.json();
+                    (data.days || []).forEach(day => {
+                        if (!CARNET.byDate[day.date]) CARNET.byDate[day.date] = [];
+                        CARNET.byDate[day.date].push({ child, log: day });
+                    });
+                }
+                try {
+                    const aRes = await fetch(CONFIG.API_BASE + `/api/parent/agenda-month?year=${CARNET.year}&month=${CARNET.month + 1}`, { headers: getHeaders() });
+                    if (aRes.ok) {
+                        const adata = await aRes.json();
+                        CARNET.agenda = { byDay: {}, capacity: adata.capacity || 0 };
+                        (adata.days || []).forEach(day => { CARNET.agenda.byDay[day.date] = day; });
+                    }
+                } catch (e) { /* silencieux */ }
+                renderCarnetCalendar();
+                if (!CARNET.selected) {
+                    CARNET.selected = fmtDate(new Date());
+                    showCarnetDay(CARNET.selected);
+                } else {
+                    showCarnetDay(CARNET.selected);
+                }
+            } catch (err) {
+                document.getElementById('carnet-calendar').innerHTML = '<p class="text-red-600 col-span-7">Erreur : ' + sanitize(err.message) + '</p>';
+            }
+        }
+
+        function renderCarnetCalendar() {
+            const el = document.getElementById('carnet-calendar');
+            const todayStr = fmtDate(new Date());
+            const year = CARNET.year, month = CARNET.month + 1;
+            const daysInMonth = new Date(year, month, 0).getDate();
+            const firstDow = (new Date(year, month - 1, 1).getDay() + 6) % 7; // lundi = 0
+            const byDay = CARNET.agenda.byDay || {};
+            const dowNames = ['Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam', 'Dim'];
+            let cells = [];
+            for (let i = 0; i < firstDow; i++) cells.push('<div class="min-h-[120px]"></div>');
+            const rows = [];
+            let rowCells = [];
+            let rowFirst = null;
+            const closeRow = () => {
+                if (!rowCells.length) return;
+                while (rowCells.length < 7) rowCells.push('<div class="min-h-[120px]"></div>');
+                let weekNum = '';
+                if (rowFirst) {
+                    const dd = byDay[rowFirst];
+                    weekNum = dd ? dd.iso_week : isoWeek(new Date(rowFirst + 'T00:00:00'));
+                }
+                rows.push(`<div class="contents"><div class="flex items-center justify-center text-xs font-semibold text-gray-400 bg-gray-50 rounded">${weekNum ? 'S' + weekNum : ''}</div>${rowCells.join('')}</div>`);
+                rowCells = [];
+                rowFirst = null;
+            };
+            for (let d = 1; d <= daysInMonth; d++) {
+                const dateStr = fmtDate(new Date(year, month - 1, d));
+                if (rowFirst === null) rowFirst = dateStr;
+                const data = byDay[dateStr] || {};
+                const isToday = dateStr === todayStr;
+                const isSel = dateStr === CARNET.selected;
+                const hasCarnet = !!CARNET.byDate[dateStr];
+                let inner = '';
+                for (const t of (data.themes || [])) {
+                    const tc = t.color || '#8b5cf6';
+                    inner += `<div class="text-[9px] leading-tight rounded px-1 py-0.5 mb-0.5 font-bold truncate text-white" style="background:${tc}" title="${sanitize(t.name || '')}">${sanitize(t.name)}</div>`;
+                }
+                for (const a of (data.activities || []).slice(0, 3)) {
+                    inner += `<div class="text-[9px] leading-tight text-gray-700 mb-0.5 truncate" title="${sanitize(a.title || '')}"><i class="fas fa-star mr-0.5 text-amber-500 text-[8px]"></i>${sanitize(a.title)}</div>`;
+                }
+                for (const m of (data.menus || []).slice(0, 3)) {
+                    inner += `<div class="text-[9px] leading-tight rounded px-1 py-0.5 mb-0.5 truncate bg-green-100 text-green-700" title="${sanitize(m.name || '')}"><i class="fas fa-utensils mr-0.5 text-[8px]"></i>${sanitize(m.name)}</div>`;
+                }
+                const pc = data.present_count || 0;
+                if (pc > 0) {
+                    inner += `<div class="text-[9px] text-gray-500"><i class="fas fa-users mr-0.5 text-[8px]"></i>${pc} présent${pc > 1 ? 's' : ''}</div>`;
+                }
+                if (data.holiday) {
+                    inner += `<div class="text-[9px] text-red-600 font-bold"><i class="fas fa-calendar-times mr-0.5 text-[8px]"></i>Férié</div>`;
+                }
+                if (hasCarnet) {
+                    inner += `<div class="text-[9px] text-indigo-500"><i class="fas fa-circle mr-0.5 text-[6px]"></i>carnet</div>`;
+                }
+                const cls = isSel
+                    ? 'bg-indigo-600 text-white border-indigo-600'
+                    : isToday
+                        ? 'bg-indigo-50 border-indigo-300 text-indigo-700 hover:bg-indigo-100'
+                        : 'bg-white border-gray-200 text-gray-700 hover:bg-gray-50';
+                rowCells.push(`<button onclick="showCarnetDay('${dateStr}')" class="min-h-[120px] border rounded-lg p-2 text-left align-top text-xs cursor-pointer transition ${cls} overflow-hidden"><div class="font-semibold mb-1 text-sm">${d}</div><div class="space-y-1">${inner}</div></button>`);
+                if (rowCells.length === 7) { closeRow(); }
+            }
+            if (rowCells.length) { closeRow(); }
+            el.innerHTML = `
+                <div class="grid grid-cols-8 gap-1">
+                    <div class="text-center text-xs font-semibold text-gray-400 py-1"><i class="fas fa-calendar-week"></i></div>
+                    ${dowNames.map(w => `<div class="text-center text-xs font-semibold text-gray-500 py-1">${w}</div>`).join('')}
+                    ${rows.join('')}
+                </div>`;
+        }
+
+        function carnetMonth(delta) {
+            const d = new Date(CARNET.year, CARNET.month + delta, 1);
+            CARNET.year = d.getFullYear();
+            CARNET.month = d.getMonth();
+            loadCarnetMonth();
+        }
+
+        function carnetToday() {
+            const now = new Date();
+            CARNET.year = now.getFullYear();
+            CARNET.month = now.getMonth();
+            CARNET.selected = fmtDate(now);
+            loadCarnetMonth();
+        }
+
+        function renderCarnetTabs() {
+            const el = document.getElementById('carnet-tabs');
+            if (!el) return;
+            const tabs = [{ id: 'all', label: 'Tous les enfants' }].concat(CARNET.children.map(c => ({ id: c.id, label: c.first_name })));
+            el.innerHTML = tabs.map(t => `
+                <button onclick="carnetChildChanged('${t.id}')"
+                    class="px-3 py-1.5 rounded-full text-sm font-medium border ${CARNET.childId === t.id ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-white text-gray-700 border-gray-300 hover:border-indigo-400'}">
+                    ${sanitize(t.label)}
+                </button>`).join('');
+        }
+
+        function carnetChildChanged(childId) {
+            CARNET.childId = childId;
+            renderCarnetTabs();
+            if (CARNET.selected) showCarnetDay(CARNET.selected);
+        }
+
+        function carnetPhotosHtml(log) {
+            const photos = (log && log.photos) || [];
+            if (!photos.length) return '';
+            const tok = encodeURIComponent(STATE.token || '');
+            return `<div class="mt-2">
+                <p class="text-xs font-semibold text-gray-500 uppercase"><i class="fas fa-camera mr-1 text-indigo-400"></i>Photos / dessins</p>
+                <div class="grid grid-cols-4 gap-2 mt-1">
+                    ${photos.map(p => `<img src="${CONFIG.API_BASE}${p.url}?token=${tok}" alt="${sanitize(p.filename)}" class="w-full h-20 object-cover rounded border border-gray-200 cursor-pointer" onclick="window.open('${CONFIG.API_BASE}${p.url}?token=${tok}','_blank')">`).join('')}
+                </div>
+            </div>`;
+        }
+
+        function carnetDiapersHtml(log) {
+            const diapers = (log && log.diapers) || [];
+            if (!diapers.length) return '';
+            const textureLabel = { liquide: 'Liquide', molles: 'Molles', normales: 'Normales', pâteuses: 'Pâteuses', dures: 'Dures' };
+            return `<div class="mt-2">
+                <p class="text-xs font-semibold text-gray-500 uppercase"><i class="fas fa-palette mr-1 text-indigo-400"></i>Couches / change</p>
+                <div class="mt-1 space-y-1">
+                    ${diapers.map(d => `<div class="flex flex-wrap items-center gap-2 text-sm bg-gray-50 rounded px-2 py-1">
+                        <span class="font-medium">${sanitize(d.time)}</span>
+                        <span class="capitalize ${d.kind === 'selles' ? 'text-amber-700' : 'text-sky-700'}">${sanitize(d.kind)}</span>
+                        ${d.texture ? `<span class="text-gray-500">(${sanitize(textureLabel[d.texture] || d.texture)})</span>` : ''}
+                        ${d.irritation ? `<span class="text-red-600"><i class="fas fa-exclamation-triangle mr-1"></i>suspicion irritation</span>` : ''}
+                    </div>`).join('')}
+                </div>
+            </div>`;
+        }
+
+        async function loadCarnetMedsBlock(childId, dateStr) {
+            const el = document.getElementById('carnet-meds-' + childId);
+            if (!el) return;
+            try {
+                const res = await fetch(CONFIG.API_BASE + `/api/medications?child_id=${childId}&date=${dateStr}`, { headers: getHeaders() });
+                if (!res.ok) { el.innerHTML = ''; return; }
+                const data = await res.json();
+                const meds = data.medications || [];
+                if (!meds.length) { el.innerHTML = ''; return; }
+                el.innerHTML = `<div class="mt-2">
+                    <p class="text-xs font-semibold text-gray-500 uppercase"><i class="fas fa-pills mr-1 text-indigo-400"></i>Médicaments du jour</p>
+                    <div class="mt-1 space-y-1">
+                        ${meds.map(m => `
+                            <div class="flex flex-wrap items-center justify-between gap-2 text-sm bg-rose-50 rounded px-2 py-1">
+                                <span>${sanitize(m.time)} — ${sanitize(m.name)}${m.dosage ? ' (' + sanitize(m.dosage) + ')' : ''}${m.reason ? ' <span class="text-gray-500">(' + sanitize(m.reason) + ')</span>' : ''}</span>
+                                <span class="flex items-center gap-2">
+                                    ${m.given ? '<span class="text-green-700 text-xs"><i class="fas fa-check-circle mr-1"></i>administré</span>' : '<span class="text-amber-600 text-xs"><i class="fas fa-clock mr-1"></i>prévu</span>'}
+                                    ${m.parent_validated
+                                        ? '<span class="text-blue-700 text-xs"><i class="fas fa-check mr-1"></i>validé</span>'
+                                        : `<button onclick="validateParentMed('${m.id}')" class="bg-blue-600 hover:bg-blue-700 text-white px-3 py-1.5 rounded text-xs font-medium"><i class="fas fa-user-check mr-1"></i>Je valide</button>`}
+                                </span>
+                            </div>`).join('')}
+                    </div>
+                </div>`;
+            } catch (e) { el.innerHTML = ''; }
+        }
+
+        async function validateParentMed(medId) {
+            try {
+                const res = await fetch(CONFIG.API_BASE + '/api/medications/' + medId + '/validate', {
+                    method: 'POST', headers: getHeaders(), body: JSON.stringify({ validated: true })
+                });
+                if (!res.ok) { const d = await res.json().catch(() => ({})); throw new Error(d.detail || 'Erreur'); }
+                if (CARNET.selected) showCarnetDay(CARNET.selected);
+            } catch (err) { alert('Erreur : ' + err.message); }
+        }
+
+        async function showCarnetDay(dateStr) {
+            CARNET.selected = dateStr;
+            renderCarnetCalendar();
+            const detail = document.getElementById('carnet-detail');
+            const label = new Date(dateStr.slice(0, 4), dateStr.slice(5, 7) - 1, dateStr.slice(8, 10))
+                .toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
+            detail.innerHTML = `<h4 class="font-bold text-gray-900 mb-2 capitalize">${label}</h4>`;
+
+            let actsHtml = '';
+            const dayData = (CARNET.agenda.byDay || {})[dateStr];
+            if (dayData) {
+                const themes = dayData.themes || [];
+                if (themes.length) {
+                    actsHtml += `<div class="bg-purple-50 border border-purple-200 rounded-lg p-3 mb-3">
+                        <p class="text-xs font-semibold text-purple-800"><i class="fas fa-palette mr-1 text-purple-600"></i>Thème(s) de la journée</p>
+                        ${themes.map(t => `<p class="text-sm text-purple-800"><span class="font-bold" style="color:${sanitize(t.color || '#8b5cf6')}">${sanitize(t.name)}</span>${t.description ? '<br><span class="text-xs font-normal text-gray-600">' + sanitize(t.description) + '</span>' : ''}</p>`).join('')}
+                    </div>`;
+                }
+                const genActs = (dayData.activities || []).filter(a => a.kind === 'general');
+                if (genActs.length) {
+                    actsHtml += `<div class="bg-purple-50 border border-purple-200 rounded-lg p-3 mb-3">
+                        <p class="text-xs font-semibold text-purple-800"><i class="fas fa-bullhorn mr-1 text-purple-600"></i>Activité générale de la journée</p>
+                        ${genActs.map(e => `<p class="text-sm text-purple-800"><span class="font-medium">${sanitize(e.title)}</span>${e.start_time ? ' · ' + sanitize(e.start_time) + (e.end_time ? ' → ' + sanitize(e.end_time) : '') : ''}${e.notes ? '<br><span class="text-xs">' + sanitize(e.notes) + '</span>' : ''}</p>`).join('')}
+                    </div>`;
+                }
+                const famActs = (dayData.activities || []).filter(a => a.kind === 'family');
+                if (famActs.length) {
+                    actsHtml += `<div class="bg-yellow-50 border border-yellow-200 rounded-lg p-3 mb-3">
+                        <p class="text-xs font-semibold text-yellow-800"><i class="fas fa-star mr-1 text-yellow-500"></i>Activités prévues pour votre famille</p>
+                        ${famActs.map(a => `<p class="text-sm text-yellow-800">${sanitize(a.title)}${a.start_time ? ' · ' + sanitize(a.start_time) : ''}</p>`).join('')}
+                    </div>`;
+                }
+                const meals = dayData.menus || [];
+                if (meals.length) {
+                    actsHtml += `<div class="bg-green-50 border border-green-200 rounded-lg p-3 mb-3">
+                        <p class="text-xs font-semibold text-green-800"><i class="fas fa-utensils mr-1"></i>Menus du jour</p>
+                        ${meals.map(m => `<p class="text-sm text-green-800">${sanitize(m.name)}</p>`).join('')}
+                    </div>`;
+                }
+            }
+
+            let entries = CARNET.byDate[dateStr] || [];
+            if (CARNET.childId !== 'all') {
+                entries = entries.filter(e => e.child.id === CARNET.childId);
+            }
+            if (!entries.length) {
+                detail.insertAdjacentHTML('beforeend', actsHtml + '<p class="text-sm text-gray-500">Aucune information renseignée pour ce jour.</p>');
+                return;
+            }
+            const fields = [
+                ['sleep', 'Sommeil', 'fa-bed'],
+                ['activity', 'Activité', 'fa-gamepad'],
+                ['meals', 'Repas', 'fa-utensils'],
+                ['hygiene', 'Hygiène', 'fa-hand-sparkles'],
+                ['behavior', 'Comportement', 'fa-smile'],
+                ['note', 'Note des professionnels', 'fa-sticky-note']
+            ];
+            let html = actsHtml;
+            for (const { child, log } of entries) {
+                const sections = fields
+                    .filter(([k]) => log && log[k])
+                    .map(([k, lbl, icon]) => `
+                        <div class="border-t border-gray-100 pt-2">
+                            <p class="text-xs font-semibold text-gray-500 uppercase"><i class="fas ${icon} mr-1 text-indigo-400"></i>${lbl}</p>
+                            <p class="text-sm text-gray-800 whitespace-pre-line">${sanitize(log[k])}</p>
+                        </div>`)
+                    .join('');
+                html += `
+                    <div class="border border-gray-200 rounded-lg p-3 mb-3">
+                        <h5 class="font-bold text-gray-900 mb-1 text-sm"><i class="fas fa-child mr-2 text-indigo-600"></i>${sanitize(child.first_name)} ${sanitize(child.last_name)}</h5>
+                        ${sections || '<p class="text-sm text-gray-500">Aucune information renseignée pour ce jour.</p>'}
+                        ${carnetPhotosHtml(log)}
+                        ${carnetDiapersHtml(log)}
+                        <div id="carnet-meds-${child.id}"></div>
+                    </div>`;
+            }
+            detail.insertAdjacentHTML('beforeend', html);
+            entries.forEach(({ child }) => loadCarnetMedsBlock(child.id, dateStr));
+        }
+
+        // ========================================================================
+        // RÉGLEMENTS (lecture seule)
+        // ========================================================================
+
+        async function loadPaymentsParent() {
+            const container = document.getElementById('payments-content');
+            container.innerHTML = '<p class="text-gray-500">Chargement...</p>';
+            try {
+                const res = await fetch(CONFIG.API_BASE + `/api/payments/overview?family_id=${STATE.family_id}&months=12`, { headers: getHeaders() });
+                if (!res.ok) throw new Error('Failed');
+                const data = await res.json();
+                const badge = { 'payé': 'bg-green-100 text-green-700', 'partiel': 'bg-yellow-100 text-yellow-700', 'impayé': 'bg-red-100 text-red-700', 'exonéré': 'bg-blue-100 text-blue-700' };
+                const label = { 'impayé': 'Impayé', 'partiel': 'Partiel', 'payé': 'Payé', 'exonéré': 'Exonéré' };
+                const current = data.months[data.months.length - 1];
+                container.innerHTML = `
+                    <div class="bg-white rounded-lg border border-gray-200 p-4 mb-4">
+                        <p class="text-sm text-gray-600">Règlement du mois de <span class="font-semibold text-gray-900">${sanitize(current.label)}</span> :</p>
+                        <span class="inline-block px-2 py-0.5 rounded text-xs font-semibold ${badge[current.status] || 'bg-gray-100 text-gray-600'}">${label[current.status] || current.status}</span>
+                        ${current.comment ? `<p class="text-sm text-gray-600 mt-2"><i class="fas fa-comment mr-1 text-gray-400"></i>${sanitize(current.comment)}</p>` : ''}
+                    </div>
+                    <div class="overflow-x-auto bg-white rounded-lg border border-gray-200 p-4">
+                        <table class="w-full text-sm">
+                            <thead>
+                                <tr class="text-left text-gray-500 border-b border-gray-200">
+                                    <th class="py-2">Mois</th>
+                                    <th class="py-2">Statut</th>
+                                    <th class="py-2">Commentaire</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                ${data.months.map(m => `
+                                    <tr class="border-b border-gray-100">
+                                        <td class="py-2 font-medium">${sanitize(m.label)}</td>
+                                        <td class="py-2"><span class="px-2 py-0.5 rounded text-xs font-semibold ${badge[m.status] || 'bg-gray-100 text-gray-600'}">${label[m.status] || m.status}</span>${m.paid_late ? '<span class="text-xs text-orange-600 ml-1">payé en retard</span>' : ''}</td>
+                                        <td class="py-2 text-gray-600">${sanitize(m.comment || '—')}</td>
+                                    </tr>
+                                `).join('')}
+                            </tbody>
+                        </table>
+                    </div>
+                    <p class="text-xs text-gray-500 mt-2">Les mois sans événement apparaissent par défaut « impayé ». En cas de doute, contactez votre assistante maternelle.</p>`;
+            } catch (err) {
+                container.innerHTML = '<p class="text-red-600">Erreur : ' + sanitize(err.message) + '</p>';
+            }
+        }
+
+        // ========================================================================
+        // DOCUMENTS PARTAG̉ۡS (lecture seule)
+        // ========================================================================
+
+        async function loadDocumentsParent() {
+            const container = document.getElementById('documents-content');
+            container.innerHTML = '<p class="text-gray-500">Chargement...</p>';
+            try {
+                const res = await fetch(CONFIG.API_BASE + `/api/documents?family_id=${STATE.family_id}`, { headers: getHeaders() });
+                if (!res.ok) throw new Error('Failed');
+                const docs = await res.json();
+                if (!docs.length) {
+                    container.innerHTML = '<p class="text-gray-500">Aucun document partagé pour le moment.</p>';
+                    return;
+                }
+                container.innerHTML = `
+                    <div class="overflow-x-auto bg-white rounded-lg border border-gray-200 p-4">
+                        <table class="w-full text-sm">
+                            <thead>
+                                <tr class="text-left text-gray-500 border-b border-gray-200">
+                                    <th class="py-2">Fichier</th>
+                                    <th class="py-2">Description</th>
+                                    <th class="py-2 text-right">Taille</th>
+                                    <th class="py-2">Partagé le</th>
+                                    <th class="py-2"></th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                ${docs.map(d => `
+                                    <tr class="border-b border-gray-100">
+                                        <td class="py-2 font-medium"><i class="fas fa-file mr-1 text-gray-400"></i>${sanitize(d.filename)}</td>
+                                        <td class="py-2 text-gray-600">${sanitize(d.description || '—')}</td>
+                                        <td class="py-2 text-right">${Math.round((d.size_bytes || 0) / 1024)} Ko</td>
+                                        <td class="py-2 text-gray-500">${sanitize((d.uploaded_at || '').slice(0, 10))}</td>
+                                        <td class="py-2 text-right">
+                                            <button onclick="downloadDocumentParent('${d.id}', '${sanitize(d.filename)}')" class="text-indigo-600 hover:underline text-xs font-medium">
+                                                <i class="fas fa-download mr-1"></i>Télécharger
+                                            </button>
+                                        </td>
+                                    </tr>
+                                `).join('')}
+                            </tbody>
+                        </table>
+                    </div>`;
+            } catch (err) {
+                container.innerHTML = '<p class="text-red-600">Erreur : ' + sanitize(err.message) + '</p>';
+            }
+        }
+
+        async function downloadDocumentParent(docId, filename) {
+            try {
+                const res = await fetch(CONFIG.API_BASE + `/api/documents/${docId}/download`, { headers: getHeaders() });
+                if (!res.ok) {
+                    let msg = 'Téléchargement impossible (' + res.status + ')';
+                    try { const e = await res.json(); if (e.detail) msg = e.detail; } catch (_) {}
+                    alert(msg);
+                    return;
+                }
+                const blob = await res.blob();
+                const a = document.createElement('a');
+                a.href = URL.createObjectURL(blob);
+                a.download = filename || 'document';
+                document.body.appendChild(a);
+                a.click();
+                a.remove();
+                URL.revokeObjectURL(a.href);
+            } catch (err) {
+                alert('Erreur : ' + err.message);
+            }
+        }
+
+        async function loadContactsParent() {
+            const container = document.getElementById('contacts-list');
+            container.innerHTML = '<p class="text-gray-500">Chargement...</p>';
+            try {
+                const resContacts = await fetch(CONFIG.API_BASE + '/api/my-family/guardians', { headers: getHeaders() });
+                if (!resContacts.ok) throw new Error('Failed');
+                const data = await resContacts.json();
+                if (!data.length) {
+                    container.innerHTML = '<p class="text-gray-500">Aucun contact ou personne autorisée enregistré.</p>';
+                    return;
+                }
+                const blocks = data.map(c => `
+                        <div class="border border-gray-200 rounded-lg p-3 mb-2">
+                            <p class="font-semibold">${sanitize(c.first_name + ' ' + c.last_name)}${c.is_primary ? ' <span class="text-xs text-indigo-600">(principal)</span>' : ''}</p>
+                            <p class="text-sm text-gray-600">${sanitize(c.relationship || '—')}</p>
+                            ${c.email ? `<p class="text-sm text-gray-600">${sanitize(c.email)}</p>` : ''}
+                            ${c.phone_pro ? `<p class="text-sm text-gray-600"><i class="fas fa-phone mr-1"></i>Pro : ${sanitize(c.phone_pro)}</p>` : ''}
+                            ${c.phone_perso ? `<p class="text-sm text-gray-600"><i class="fas fa-mobile-alt mr-1"></i> Perso : ${sanitize(c.phone_perso)}</p>` : ''}
+                            ${c.phone && !c.phone_pro && !c.phone_perso ? `<p class="text-sm text-gray-600"><i class="fas fa-phone mr-1"></i>${sanitize(c.phone)}</p>` : ''}
+                        </div>`);
+                container.innerHTML = blocks.join('');
+            } catch (err) {
+                container.innerHTML = '<p class="text-red-600">Erreur : ' + sanitize(err.message) + '</p>';
+            }
+        }
+
+        // ========================================================================
+        // PR̉ۡSENTATION (vitrine de l'assmat, lecture seule)
+        // ========================================================================
+
+        async function loadShowcaseParent() {
+            const container = document.getElementById('presentation-content');
+            container.innerHTML = '<p class="text-gray-500">Chargement...</p>';
+            try {
+                const res = await fetch(CONFIG.API_BASE + '/api/parent/showcase', { headers: getHeaders() });
+                if (!res.ok) throw new Error('Impossible de charger la présentation');
+                const s = await res.json();
+                const block = (icon, title, content) => `
+                    <div class="border border-gray-200 rounded-lg p-4">
+                        <p class="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1"><i class="fas ${icon} mr-1 text-indigo-400"></i>${title}</p>
+                        <div class="text-sm text-gray-800 whitespace-pre-line">${content}</div>
+                    </div>`;
+                const hero = s.hero_image
+                    ? `<img src="${s.hero_image}" alt="Présentation" class="w-full h-48 object-cover rounded-lg mb-4">`
+                    : '';
+                let html = `
+                    <div class="bg-white rounded-lg border border-gray-200 p-6">
+                        ${hero}
+                        <div class="flex items-center gap-4 mb-2">
+                            ${s.tool_initials ? `<div class="w-14 h-14 rounded-full bg-indigo-100 text-indigo-700 flex items-center justify-center font-bold text-lg">${sanitize(s.tool_initials)}</div>` : ''}
+                            <div>
+                                <h2 class="text-2xl font-bold text-gray-900">${sanitize(s.tool_name)}</h2>
+                                ${s.slogan ? `<p class="text-indigo-600 font-medium">${sanitize(s.slogan)}</p>` : ''}
+                            </div>
+                        </div>
+                        ${s.description ? `<p class="text-sm text-gray-700 mb-4">${sanitize(s.description)}</p>` : ''}
+                        ${s.horaires ? block('fa-clock', 'Horaires', sanitize(s.horaires)) : ''}
+                        ${(s.missions || []).length ? `<div class="mt-2"></div>${block('fa-heart', 'Missions', s.missions.map(m => '<div class="flex items-start gap-2 mb-1"><i class="fas fa-check-circle mt-0.5 text-green-500 text-xs"></i><span>' + sanitize(m) + '</span></div>').join(''))}` : ''}
+                        ${(s.services || []).length ? `<div class="mt-2"></div>${block('fa-gem', 'Services', s.services.map(m => '<div class="flex items-start gap-2 mb-1"><i class="fas fa-check-circle mt-0.5 text-green-500 text-xs"></i><span>' + sanitize(m) + '</span></div>').join(''))}` : ''}
+                        ${s.pourquoi_moi ? `<div class="mt-2"></div>${block('fa-user-tie', 'Pourquoi moi ?', sanitize(s.pourquoi_moi))}` : ''}
+                         ${s.projet_accueil_pdf ? `
+                             <div class="mt-4">
+                                 <button onclick="openProjetAccueilParent()" class="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded text-sm font-medium">
+                                     <i class="fas fa-file-pdf mr-2"></i>Visualiser le projet d'accueil
+                                 </button>
+                                 <div id="projet-accueil-viewer" class="mt-3 hidden"></div>
+                             </div>` : ''}
+                    </div>`;
+                container.innerHTML = html;
+            } catch (err) {
+                container.innerHTML = '<p class="text-red-600">Erreur : ' + sanitize(err.message) + '</p>';
+            }
+        }
+
+        async function openProjetAccueilParent() {
+            const viewer = document.getElementById('projet-accueil-viewer');
+            if (!viewer) return;
+            try {
+                viewer.classList.remove('hidden');
+                viewer.innerHTML = '<p class="text-sm text-gray-500">Chargement du projet d\'accueil…</p>';
+                const res = await fetch(CONFIG.API_BASE + '/api/parent/showcase/projet-accueil', { headers: getHeaders() });
+                if (!res.ok) {
+                    let msg = 'Ouverture impossible (' + res.status + ')';
+                    try { const e = await res.json(); if (e.detail) msg = e.detail; } catch (_) {}
+                    viewer.innerHTML = '<p class="text-sm text-red-600">' + sanitize(msg) + '</p>';
+                    return;
+                }
+                const blob = await res.blob();
+                const url = URL.createObjectURL(blob);
+                viewer.innerHTML = '<iframe src="' + url + '" class="w-full h-[70vh] border border-gray-200 rounded"></iframe>';
+            } catch (err) {
+                const viewer = document.getElementById('projet-accueil-viewer');
+                if (viewer) viewer.innerHTML = '<p class="text-sm text-red-600">Erreur : ' + sanitize(err.message) + '</p>';
+            }
+        }
+
+        // ========================================================================
+        // PASSWORD CHANGE
+        // ========================================================================
+        
+        document.addEventListener('DOMContentLoaded', function() {
+            const form = document.getElementById('passwordForm');
+            if (form) {
+                form.addEventListener('submit', async function(e) {
+                    e.preventDefault();
+                    
+                    const oldPassword = document.getElementById('oldPassword').value;
+                    const newPassword = document.getElementById('newPassword').value;
+                    
+                    if (newPassword.length < 8) {
+                        alert('Le nouveau mot de passe doit faire au moins 8 caractères');
+                        return;
+                    }
+                    
+                    try {
+                        const res = await fetch(CONFIG.API_BASE + '/api/account/change-password', {
+                            method: 'POST',
+                            headers: getHeaders(),
+                            body: JSON.stringify({ old_password: oldPassword, new_password: newPassword })
+                        });
+                        
+                        if (!res.ok) {
+                            const data = await res.json();
+                            throw new Error(data.detail || 'Erreur');
+                        }
+                        
+                        alert('✅ Mot de passe changé avec succès!');
+                        form.reset();
+                    } catch (err) {
+                        alert('Erreur: ' + err.message);
+                    }
+                });
+            }
+        });
+        
+        // ========================================================================
+        // INITIALISATION
+        // ========================================================================
+        
+        document.addEventListener('DOMContentLoaded', async function() {
+            const isAuthed = await verifyAuth();
+            
+            if (isAuthed) {
+                document.getElementById('loader').classList.add('hidden');
+                document.getElementById('app').classList.remove('hidden');
+                loadContactsParent();
+                loadShowcaseParent();
+            }
+
+            // Charger icône et nom de l'outil
+            fetch(CONFIG.API_BASE + '/api/public/config').then(r => r.json()).then(cfg => {
+                if (cfg.tool_name) {
+                    document.getElementById('appTitle').textContent = cfg.tool_name;
+                    document.title = cfg.tool_name + ' — Espace Parent';
+                }
+                if (cfg.tool_icon) {
+                    // Favicon
+                    let link = document.querySelector('link[rel="icon"]');
+                    if (!link) { link = document.createElement('link'); link.rel = 'icon'; document.head.appendChild(link); }
+                    link.href = cfg.tool_icon;
+                    // Logo navbar
+                    const logo = document.getElementById('appLogo');
+                    if (logo) {
+                        logo.textContent = '';
+                        logo.style.backgroundImage = `url(${cfg.tool_icon})`;
+                        logo.style.backgroundSize = 'cover';
+                        logo.style.backgroundPosition = 'center';
+                    }
+                } else if (cfg.tool_initials) {
+                    const logo = document.getElementById('appLogo');
+                    if (logo) logo.textContent = cfg.tool_initials.toUpperCase();
+                }
+            }).catch(() => {});
+        });
+        
+        // Logout si SessionStorage est vidée (autre onglet)
+        window.addEventListener('storage', function(e) {
+            if (e.key === 'token' && !e.newValue) {
+                logout();
+            }
+        });
+
+        function loadNews() {
+            const container = document.getElementById('news-content');
+            container.innerHTML = '<p class="text-gray-500">Chargement...</p>';
+            fetch(CONFIG.API_BASE + '/api/parent/weekly-news', { headers: getHeaders() })
+                .then(r => r.ok ? r.json() : Promise.reject(r.status))
+                .then(data => {
+                    if (!data.news || !data.news.length) {
+                        container.innerHTML = '<p class="text-gray-500">Aucune nouveauté cette semaine.</p>';
+                        return;
+                    }
+                    const icons = { menu: 'fa-utensils', presence: 'fa-check-circle', carnet: 'fa-book' };
+                    const colors = { menu: 'text-green-600', presence: 'text-indigo-600', carnet: 'text-amber-600' };
+                    container.innerHTML = '<ul class="space-y-2">' + data.news.map(n => `
+                        <li class="flex items-start gap-2 bg-white border border-gray-200 rounded-lg p-3">
+                            <i class="fas ${icons[n.type] || 'fa-info-circle'} ${colors[n.type] || 'text-gray-500'} mt-0.5"></i>
+                            <span class="text-sm text-gray-800">${sanitize(n.label)}</span>
+                        </li>
+                    `).join('') + '</ul>';
+                })
+                .catch(() => { container.innerHTML = '<p class="text-red-600">Erreur lors du chargement des nouveautés.</p>'; });
+        }
+
+        function prepareNewsletter() {
+            const container = document.getElementById('news-content');
+            const items = container.querySelectorAll('li span');
+            const lines = Array.from(items).map(el => '• ' + el.textContent.trim()).join('\n');
+            const text = `Bonjour,\n\nVoici les nouveautés de la semaine :\n\n${lines || 'Aucune nouveauté.'}\n\nCordialement.`;
+            document.getElementById('newsletter-text').value = text;
+            document.getElementById('newsletter-draft').classList.remove('hidden');
+        }
+
+        function copyNewsletter() {
+            const ta = document.getElementById('newsletter-text');
+            ta.select();
+            document.execCommand('copy');
+            alert('Brouillon copié dans le presse-papier.');
+        }
+
+        if (typeof switchTab !== 'undefined') {
+            const originalSwitchTab = switchTab;
+            window.switchTab = function(name) {
+                originalSwitchTab(name);
+                if (name === 'news') loadNews();
+            };
+        }
+    </script>
+
+    <div id="toast-root" class="fixed top-4 right-4 z-[100] flex flex-col items-end space-y-2 pointer-events-none" aria-live="polite"></div>
+
+</body>
+</html>
