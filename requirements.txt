@@ -1,0 +1,13 @@
+future
+configparser
+bcrypt
+pyjwt
+requests
+SQLAlchemy
+SQLAlchemy-Utils
+chardet
+python-multipart
+openpyxl
+reportlab
+pyotp
+pypdf
