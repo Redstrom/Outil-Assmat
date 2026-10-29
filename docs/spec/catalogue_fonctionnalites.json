@@ -1,0 +1,52 @@
+{
+  "titre": "Catalogue de fonctionnalités ��‚��€� extrait du logiciel tiers archivé (homonyme) avant suppression",
+  "usage": "Backlog d'inspiration. Consulter quand on cherche des idées de fonctionnalités ou qu'on veut vérifier qu'un concept métier du domaine n'a pas été oublié. Statuts : fait | partiel | a_etudier | hors_perimetre.",
+  "date_extraction": "2026-08-19",
+  "fonctionnalites": [
+    { "nom": "Fiche enfant état civil", "statut": "fait", "note": "Prénom, nom, naissance, handicap. Le legacy avait aussi : sexe, adresse avec auto-complétion ville par code postal." },
+    { "nom": "Dossier administratif famille", "statut": "a_etudier", "note": "Legacy : n° sécu, n° allocataire CAF, médecin traitant, assurance, notes libres. Utile pour le dossier d'accueil de l'assmat." },
+    { "nom": "Allergies configurables + restrictions", "statut": "fait", "note": "Checklists allergènes/régimes + table de correspondance OpenFoodFacts." },
+    { "nom": "Handicap enfant impacte les calculs", "statut": "fait", "note": "situation_handicap ��€��€™ CMG." },
+    { "nom": "Fratrie / enfants à charge", "statut": "partiel", "note": "nb_enfants_charge saisi dans le devis. Legacy : fiches fratrie complètes avec périodes ��‚��€� sert au barème CMG (nombre d'enfants)." },
+    { "nom": "Parents / responsables multiples", "statut": "fait", "note": "Guardians CRUD. Legacy avait aussi : profession, régime CAF, statut chômage (abattement 30%), congé parental." },
+    { "nom": "Contacts autorisés / urgence", "statut": "fait", "note": "Modèle AuthorizedContact + CRUD complet (admin) + onglet lecture seule dans parent.html. Tested via test_security_isolation." },
+    { "nom": "Garde alternée", "statut": "fait", "note": "Family.garde_alternee ��€��€™ credit_impot_cents /2 dans le devis. Impacte aussi le contrat d'accueil (tarif repas calculé en garde alternée)." },
+    { "nom": "Contrat par période + mode d'accueil", "statut": "partiel", "note": "Contract start/end + tarifs par période. Legacy : temps plein/partiel, forfaits horaires, accueil d'urgence." },
+    { "nom": "Planning de référence en rotation", "statut": "partiel", "note": "Schedules hebdo présents. Legacy : 1 à 10 semaines de référence en rotation (semaines paires/impaires) ��‚��€� demandé par certains parents." },
+    { "nom": "Période d'adaptation", "statut": "a_etudier", "note": "Legacy : 4 modes de facturation de l'adaptation (normale, sans HS, horaires réels, gratuite). Concept pertinent assmat." },
+    { "nom": "Départ anticipé + régularisation", "statut": "a_etudier", "note": "Régularisation de la mensualisation en fin de contrat. Règle assmat réelle (régularisation de fin de contrat CDI assmat)." },
+    { "nom": "Préinscriptions / liste d'attente", "statut": "fait", "note": "Devis + famille pending + bascule auto active à la date de contrat." },
+    { "nom": "Mensualisation (lissage)", "statut": "partiel", "note": "monthly_due estimé. Legacy : 3 modes (12 mois, période contrat, sans) + formule heures période = (semaines - congés) ��€” h/semaine. LA règle assmat par excellence." },
+    { "nom": "Jours fériés français", "statut": "fait", "note": "Module holidays.py (11 fériés + Pâques + Vendredi Saint Alsace-Moselle). Calendrier configurable par workspace. /api/holidays + marqueur dans le calendrier." },
+    { "nom": "Décompte absences déduites", "statut": "a_etudier", "note": "Legacy : typologie fine (vacances, maladie avec/sans justificatif, hospitalisation, non prévenue) + carence maladie configurable (jours ouvrés/calendaires/consécutifs). Règle réelle assmat : déduction maladie avec justificatif." },
+    { "nom": "Prorata arrivée/départ en cours de mois", "statut": "a_etudier", "note": "Legacy : prorata sur jours d'ouverture ou jours du mois." },
+    { "nom": "Barèmes légaux datés", "statut": "fait", "note": "cmg_bareme_json configurable avec années 2025 + 2026 (taux_effort par nombre d'enfants, taux 1-7 enfants avec clés 5/6/7 ajoutees, cout_horaire_reference_cents=485). NB : le fetch/refresh URSSAF N'EXISTE PAS (NON IMPL��€�MENT��€�) ��‚��€� le barème est saisi manuellement. Pattern legacy confirmé : table de barèmes datés, jamais de constantes en dur." },
+    { "nom": "CMG estimée", "statut": "fait", "note": "Formule simplifiee 30/08/2026 (conforme CAF post-réforme 01/09/2025) : taux d'effort + handicap compte +1 enfant + parent_isole via majoration plafonds (pas de reduction de taux). Barème configurable, âge, handicap, plafond 85% (legacy confirmait ce plafond). + /api/families/{id}/cmg-estimation et /api/simulate-cout-employeur (proxy URSSAF, testé par mock)." },
+    { "nom": "Crédit d'impôt estimé", "statut": "fait", "note": "Devis.credit_impot_cents = 50% du reste a charge, divise par 2 si garde_alternee. Le taux d'effort du bareme est une FRACTION (ex. 0.0291 pour 1 enfant) et non un pourcentage. Le revenu mensuel du foyer est saisi par l'utilisatrice (revenu_caf_mensuel_cents) ; le systeme ne peut pas le deduire." },
+    { "nom": "Majorations/réductions par étiquette", "statut": "hors_perimetre", "note": "Tarifs spéciaux cochables. Complexité crèche ; l'assmat a ses tarifs par période." },
+    { "nom": "Facture mensuelle détaillée", "statut": "hors_perimetre", "note": "D��€�CISION : pas de facturation (FamilyPayment suffit). Mais le relevé PDF reprend : contractualisé/réalisé + frais." },
+    { "nom": "Heures supplémentaires auto", "statut": "a_etudier", "note": "Legacy : détection auto des heures au-delà du planning de référence, appréciées à la semaine en forfait hebdo. L'assmat a des heures majorées au-delà de 45h/semaine." },
+    { "nom": "Attestations de paiement", "statut": "fait", "note": "Attestation annuelle de paiement (crédit d'impôt) : GET /api/families/{id}/payment-certificate/{year} (PDF). Corrigé le 01/09/2026 (montant via _family_month_montant)." },
+    { "nom": "Suivi des règlements", "statut": "fait", "note": "FamilyPayment statuts + retards. Legacy avait aussi : moyen de paiement (CESU...), solde chronologique." },
+    { "nom": "Prélèvements SEPA", "statut": "hors_perimetre", "note": "Pajemploi gère les paiements assmat." },
+    { "nom": "Contrôle de capacité (agrément)", "statut": "partiel", "note": "capacity + alertes dashboard. Legacy : capacité par tranches horaires + alerte dépassement dans le planning même." },
+    { "nom": "Pointage arrivée/départ", "statut": "fait", "note": "Attendance check_in/check_out. Legacy tablette : arrondi avec marge de tolérance à l'arrivée ��‚��€� idée intéressante." },
+    { "nom": "Statistiques de fréquentation", "statut": "partiel", "note": "Rentabilité + récap annuel. Legacy : taux d'occupation (% des heures offertes), histogramme mensuel." },
+    { "nom": "Tableau d'alertes avec acquittement", "statut": "partiel", "note": "Alertes dashboard. Legacy : acquittement + alertes fin d'inscription à 2 mois, enfant atteignant l'âge max à 3 mois." },
+    { "nom": "Charges / compte d'exploitation", "statut": "fait", "note": "Frais indirects + rentabilité + immobilisations." },
+    { "nom": "Gestion des repas", "statut": "fait", "note": "Menus + stock + liste de courses (bien plus complet que le legacy)." },
+    { "nom": "Congés salariés acquis vs pris", "statut": "fait", "note": "Module congés CP avec compteur temps réel." },
+    { "nom": "Chaîne documentaire sur templates", "statut": "partiel", "note": "PDF relevé. Legacy : devis ��€��€™ contrat ��€��€™ avenant ��€��€™ facture ��€��€™ attestation en ODT/HTML avec substitution de variables. La pièce jointe devis est demandée." },
+    { "nom": "Envoi e-mail aux parents", "statut": "fait", "note": "SMTP configurable dans Paramètres (smtp_host/port/user/password/from/use_tls, credentials JAMAIS renvoyés par GET /api/settings, renvoyés uniquement à la re-saisie). POST /api/settings/test-email (succès ��€��€™ 200, échec réseau/SMTP ��€��€™ 502 explicite). POST /api/documents/{id}/send-email envoie le document en pièce jointe." },
+    { "nom": "Profils de droits utilisateurs", "statut": "partiel", "note": "admin/parent. Legacy : profils par module + lecture seule." }
+  ],
+  "patterns_transverses_du_legacy": [
+    "Toute donnée métier est périodisée (début/fin) : revenus, contrats, tarifs, plannings ��‚��€� pattern conservé dans notre outil (FamilyTariff par période).",
+    "Version de règle figée au contrat : les anciens contrats gardent l'ancien mode de calcul quand la loi change (flags de compatibilité datés). ��‚� garder en tête pour les évolutions de barèmes.",
+    "Barèmes légaux avec dates d'effet en table, jamais en constantes.",
+    "Arrondis configurables partout (horaires, facturation, mensualisation) car les contrats réels varient."
+  ],
+  "ecartes_definitivement": [
+    "Multi-sites, PSU/taux d'effort CAF, réservataires entreprises, groupes/sections, bureaux associatifs, professeurs périscolaires, permanences parentales, exports Filoue/SIEJ/mairie, plannings d'équipe multi-salariés ��‚��€� logique crèche collective, sans objet pour une assistante maternelle."
+  ]
+}

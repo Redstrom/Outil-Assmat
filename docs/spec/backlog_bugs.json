@@ -1,0 +1,182 @@
+{
+  "titre": "Backlog bugs et demandes ‚‚‚Äö¨‚‚Ç¨ù Session 21/08/2026",
+  "description": "Liste structuree des bugs diagnostiques et demandes fonctionnelles. Chaque entree contient la racine, le fichier concerne, les lignes, et l'action corrective attendue.",
+  "date": "2026-08-21",
+  "tests": "407 passed (03/09/2026) ‚‚‚Äö¨‚‚Ç¨ù tous les P0/P1 corriges ; 11 demandes livrees sur 11 ; 2 encore ouvertes (DEM-008, DEM-011)",
+
+  "P0_bugs_bloquants": [
+    {
+      "id": "BUG-001",
+      "titre": "CMP = 0 pour les produits g/ml",
+      "description": "Le cout moyen pondere etait arrondi a 0 pour tout produit < 5EUR/kg.",
+      "fichiers": {"database.py": "L306", "main.py": "multiples"},
+      "racine": "Product.cmp etait Column(Integer). round(300/1000) = 0.",
+      "correction": "Product.cmp passe en Float. Toutes les formules CMP arrondissent a 2 decimales.",
+      "statut": "CORRIGE"
+    },
+    {
+      "id": "BUG-002",
+      "titre": "Quantite fractionnaire rejetee (422)",
+      "description": "Le frontend autorise des achats de 0.5 kg mais le backend attendait un int.",
+      "fichiers": {"main.py": "L771", "admin.html": "L3418, L3752"},
+      "racine": "ProductPurchase.quantity etait int. _to_base_qty arrondissait aussi.",
+      "correction": "quantity passe en float, _to_base_qty arrondit a 2 decimales.",
+      "statut": "CORRIGE"
+    },
+    {
+      "id": "BUG-003",
+      "titre": "Sauvegarde produit ne change rien",
+      "description": "Cliquer Enregistrer sur la fiche produit ne faisait rien.",
+      "fichiers": {"admin.html": "L3810-3833"},
+      "racine": "Exceptions avant le try/catch (L3811-3825) non gerees.",
+      "correction": "try/catch enveloppe toute la construction du payload + null-safe sur getElementById.",
+      "statut": "CORRIGE"
+    },
+    {
+      "id": "BUG-004",
+      "titre": "Barcode OFF : nutriments vides",
+      "description": "La recherche code-barres ne remplissait pas les valeurs nutritionnelles pour certains produits.",
+      "fichiers": {"main.py": "L4100-4114"},
+      "racine": "Pas de fallback nutriments_estimated.",
+      "correction": "Fallback nutriments_estimated quand nutriments est vide.",
+      "statut": "CORRIGE"
+    },
+    {
+      "id": "BUG-005",
+      "titre": "Tags OFF non mappes non enregistres",
+      "description": "Les labels/allergenes OFF non mappes n'etaient pas ajoutes aux parametres.",
+      "fichiers": {"main.py": "L4128-4161"},
+      "racine": "_apply_off_mapping ne les ajoutait pas a allergen_tag_map.",
+      "correction": "Auto-ajout dans allergen_tag_map avec target vide + commit.",
+      "statut": "CORRIGE"
+    },
+    {
+      "id": "BUG-006",
+      "titre": "Devis ne s'enregistre pas",
+      "description": "L'enregistrement du devis echouait avec un nouveau nom de famille.",
+      "fichiers": {"main.py": "L2575-2577"},
+      "racine": "payment_penalty invalide + workspace_id manquant.",
+      "correction": "penalty_fees + workspace_id=workspace.id.",
+      "statut": "CORRIGE"
+    },
+    {
+      "id": "BUG-007",
+      "titre": "Contact 2 impossible a sauvegarder",
+      "description": "Apres modification d'un contact, la liste se vidait.",
+      "fichiers": {"admin.html": "L2406-2415, L2384"},
+      "racine": "editGuardian() ne mettait pas a jour GUARDIAN_FAMILY_ID.",
+      "correction": "editGuardian recoit et met a jour familyId.",
+      "statut": "CORRIGE"
+    }
+  ],
+
+  "P1_bugs_fonctionnels": [
+    {
+      "id": "BUG-008",
+      "titre": "Reglement : date debut != date contrat",
+      "description": "Les mois avant le debut du contrat apparaissaient comme impayes.",
+      "fichiers": {"main.py": "L5841-5873"},
+      "racine": "Fenetrage base sur aujourd'hui.",
+      "correction": "Fenetrage par contract_start_date.",
+      "statut": "CORRIGE"
+    },
+    {
+      "id": "BUG-009",
+      "titre": "Champ date fin contrat absent du formulaire",
+      "description": "Le champ contract_end_date existait en BDD mais pas dans le formulaire.",
+      "fichiers": {"admin.html": "L1154-1162, L2471, L2483, L2504"},
+      "racine": "Pas de champ cree.",
+      "correction": "input type=date ajoute + reset + payload.",
+      "statut": "CORRIGE"
+    }
+  ],
+
+  "P1_demandes_fonctionnelles": [
+    {
+      "id": "DEM-001",
+      "titre": "Calendrier global : vue d'ensemble jour",
+      "description": "Un seul calendrier avec activite + menu + absence au meme endroit, sur le dashboard.",
+      "statut": "LIVRE",
+      "livraison": "Suite 04-05/08/2026 : calendrier global migre dans le Dashboard + onglet dedie, agr√®ge 8 sources (conges, activites generales, planning, presences, menus, anniversaires, allergenes, absences).",
+      "fichiers": {"main.py": "/api/calendar/events et _dashboard_nutrition", "admin.html": "renderAgenda + renderAgendaWeek + renderAgendaDay"}
+    },
+    {
+      "id": "DEM-002",
+      "titre": "Calendrier : titres menus visibles + details enfants",
+      "description": "Afficher les titres des menus et les noms/infos enfants dans les cases du calendrier.",
+      "statut": "LIVRE",
+      "livraison": "Suite 25/08/2026 : cellules calendrier affichent le type de repas + nom du plat + nb enfants presents + 2 menus / 2 activites max par cellule + '+N...' si plus.",
+      "fichiers": {"main.py": "get_calendar_events", "admin.html": "renderAgenda"}
+    },
+    {
+      "id": "DEM-003",
+      "titre": "Themes : recurrence annuelle + visibilite globale",
+      "description": "La repetion des themes chaque annee ne fonctionne pas. Il faut une vue globale.",
+      "statut": "LIVRE",
+      "livraison": "Theme.repeat_yearly fonctionnel, propagation multi-annees testee (test_theme_repeat_yearly_applies_to_multiple_years).",
+      "fichiers": {"database.py": "Theme.repeat_yearly", "main.py": "apply_theme"}
+    },
+    {
+      "id": "DEM-004",
+      "titre": "Activites : auto-population + date/heure",
+      "description": "Les activites de la journee doivent se remplir automatiquement. Afficher date et heure.",
+      "statut": "LIVRE",
+      "livraison": "Activites generales et de theme pre-remplies (ensureThemeProducts + openQuickCreate), date et heure affichees dans la carte jour.",
+      "fichiers": {"admin.html": "ensureThemeProducts, renderAgenda, renderAgendaDay"}
+    },
+    {
+      "id": "DEM-005",
+      "titre": "Ingredients dans menus ET themes",
+      "description": "Fonctionnalite ingredients partagee entre les menus et les themes.",
+      "statut": "LIVRE",
+      "livraison": "Suite 23-24/08/2026 : editeur de theme avec ingredients de menu (theme_menu_ingredients) + liste deroulante avec recherche pour inserer un menu favori. Edit different de la duplication.",
+      "fichiers": {"admin.html": "themeDaysHtml, themeRenderChildBreakdown, openThemeModal"}
+    },
+    {
+      "id": "DEM-006",
+      "titre": "Separation dossiers familles par statut",
+      "description": "Filtrer/separer les familles par statut : actif, attente, brouillon, cloture.",
+      "statut": "LIVRE",
+      "livraison": "Suite 26/08/2026 : filtres par statut (Toutes/Active/En attente/Brouillon/Cloturee) sur l'onglet Familles, filtre par defaut = Actives, suppression famille possible.",
+      "fichiers": {"admin.html": "filterFamilies, renderFamiliesList, deleteFamilyConfirm"}
+    },
+    {
+      "id": "DEM-007",
+      "titre": "Anniversaires + allergenes calendrier famille",
+      "description": "Afficher les dates d'anniversaire et allergenes des enfants dans le calendrier.",
+      "statut": "LIVRE",
+      "livraison": "Suite 25/08/2026 : /api/calendar/events renvoie 'anniversaire' et 'allergene', dots rose/rouge dans calendrier mini, sections dediees dans le detail jour.",
+      "fichiers": {"main.py": "get_calendar_events", "admin.html": "calDot, calShowDetail"}
+    },
+    {
+      "id": "DEM-008",
+      "titre": "Jours d'absence + propagation heures",
+      "description": "Noter un jour de non-presence. Les heures de l'enfant 1 se repercutent sur l'enfant 2.",
+      "statut": "OUVERT",
+      "note": "Le pointage reguler + le suivi d'absence existent (Attendance.check_in/out + absence). La propagation automatique des heures entre enfants en cas d'absence n'est pas implementee."
+    },
+    {
+      "id": "DEM-009",
+      "titre": "Devis PDF export",
+      "description": "Generer un PDF complet du devis.",
+      "statut": "LIVRE",
+      "livraison": "GET /api/devis/{id}/pdf retourne un PDF binaire (%PDF) avec bareme CMG, charges, reste a charge, credit impot, revenu N-2.",
+      "fichiers": {"main.py": "GET /api/devis/{id}/pdf"}
+    },
+    {
+      "id": "DEM-010",
+      "titre": "Retirer carnet des pointages",
+      "description": "Supprimer la rubrique carnet + carnet du jour dans pointages.",
+      "statut": "LIVRE",
+      "livraison": "Onglet Carnet retire de la navigation sidebar + bouton 'Carnet du jour' supprime des pointages.",
+      "fichiers": {"admin.html": "sidebar nav, loadPointage"}
+    },
+    {
+      "id": "DEM-011",
+      "titre": "Detail saisies tarifaires dans cases contrat",
+      "description": "Les cases sont trop larges, il manque le detail des saisies tarifaires.",
+      "statut": "OUVERT",
+      "note": "Le contrat affiche les periodes tarifaires, mais le detail de chaque saisie (decomposition prix/quantite) n'est pas visible inline."
+    }
+  ]
+}

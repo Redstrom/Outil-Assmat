@@ -1,0 +1,41 @@
+{
+  "projet": "Mon outil d'accueil (nom configurable) ‚‚‚Äö¨‚‚Ç¨ù gestion pour assistante maternelle",
+  "usage": "Index de la sp√©cification fonctionnelle. Charger UNIQUEMENT le fichier du module concern√© par la t√¢che. Chaque fichier contient les r√®gles m√©tier exactes, les endpoints, les fonctions et les pi√®ges du module.",
+  "modules": {
+    "architecture": {
+      "fichier": "docs/spec/architecture.json",
+      "contenu": "Stack technique, structure des fichiers, base de donn√©es, migrations, auth, conventions, commandes, identifiants d√©mo, pi√®ges transverses"
+    },
+    "conges_payes": {
+      "fichier": "docs/spec/conges_payes.json",
+      "contenu": "Calcul l√©gal CP : p√©riode de r√©f√©rence, acquisition 2,5j/4 semaines, compteur temps r√©el, r√©partition proportionnelle par famille/contrat, jours pris"
+    },
+    "cmg": {
+      "fichier": "docs/spec/cmg.json",
+      "contenu": "Calcul CMG : bar√®me configurable (taux_effort = FRACTION, pas pourcentage ; cl√©s 1-7 enfants), nature du salaire saisi (revenu CAF mensuel brut du foyer), √¢ge/handicap enfant (+1 enfant dans le taux), CHR (cout_horaire_reference_cents = 485). NB : le fetch URSSAF auto n'est PAS impl√©ment√© (POST /api/cmg-bareme/refresh absent) ; /api/simulate-cout-employeur existe (proxy URSSAF, test√© par mock). parent_isole ne r√©duit plus le taux d'effort (30/08/2026)."
+    },
+    "stock_menus": {
+      "fichier": "docs/spec/stock_menus.json",
+      "contenu": "Stock : unit√©s/conversions, scan code-barres OpenFoodFacts (table unique off_tag_map 01/09/2026), mouvements, s√©ance de scan (ScanSession + ScanItem), seuil de s√©curit√© safety_stock (A.9). Menus : cl√©s par date, replace_for (remplacement ingr√©dient enfant allergique, PAS restriction r√©gime), apply_weekly_menu (d√©duction stock pro uniquement), liste de courses (pr√©sence r√©elle OU fallback planning, A.7bis + 03/09/2026 17h02)."
+    },
+    "familles_reglements": {
+      "fichier": "docs/spec/familles_reglements.json",
+      "contenu": "Familles, enfants, devis (auto-cr√©ation + sync famille + bascule pending‚‚‚Ç¨†‚‚Ç¨‚Ñ¢active), r√®glements FamilyPayment, frais indirects (CRUD multi-ligne), rentabilit√© (r√©alis√© uniquement, tarif repas R√‚‚Ç¨∞EL pas d√©faut), PDF relev√© + attestation annuelle (cr√©dit d'imp√¥t)."
+    },
+    "carnet_couches": {
+      "fichier": "docs/spec/carnet_couches.json",
+      "contenu": "Carnet de correspondance, couches (combos urine/selles + r√®gles m√©dicales + note pr√©-remplie), photos, m√©dicaments"
+    },
+    "parametres_identite": {
+      "fichier": "docs/spec/parametres_identite.json",
+      "contenu": "Param√®tres workspace : nom/ic√¥ne de l'outil, capacit√©, bar√®mes, cibles nutritionnelles, unit√©s, endpoint public"
+    }
+  },
+  "autres_references": {
+    "journal_detaille": "docs/journal/journal_sessions_2026-08_complet.md ‚‚‚Äö¨‚‚Ç¨ù historique complet des sessions (ne charger que pour de l'arch√©ologie)",
+    "catalogue_fonctionnalites": "docs/spec/catalogue_fonctionnalites.json ‚‚‚Äö¨‚‚Ç¨ù id√©es de fonctionnalit√©s extraites du logiciel tiers archiv√© (backlog d'inspiration, statut fait/√† √©tudier/hors p√©rim√®tre)",
+    "backlog_bugs": "docs/spec/backlog_bugs.json ‚‚‚Äö¨‚‚Ç¨ù liste structur√©e des bugs diagnostiques et demandes fonctionnelles (session 21/08/2026)",
+    "archive_logiciel_tiers": "_archive_gertrude_legacy/ ‚‚‚Äö¨‚‚Ç¨ù ancien logiciel tiers homonyme, archiv√©, SUPPRESSION PR√‚‚Ç¨∞VUE. Ne pas y faire r√©f√©rence dans le code.",
+    "cahier_des_charges": "docs/Cahier des charges/ ‚‚‚Äö¨‚‚Ç¨ù documents V3.2 d'origine (docx, fig√©s au 13/08/2026) + 06_Amendements_2026-09-01.md (√©carts doc‚‚‚Ç¨†‚‚Ç¨ùcode r√©solus, source de v√©rit√© = docs/spec/*.json)"
+  }
+}

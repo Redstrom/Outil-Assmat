@@ -1,0 +1,62 @@
+{
+  "module": "CMG ‚‚‚Äö¨‚‚Ç¨ù Compl√©ment de libre choix du mode de garde",
+  "description": "Estimation de l'aide financi√®re CAF (CMG) pour les parents. Calcul bas√© sur le bar√®me configurable (URSSAF ou saisi manuellement).",
+  "regles_metier": {
+    "bareme_par_defaut": {
+      "year": 2026,
+      "plafond_horaire_cents": 809,
+      "cout_horaire_reference_cents": 485,
+      "taux_effort": {"1": 0.0619, "2": 0.0516, "3": 0.0413, "4": 0.0310, "5": 0.0207, "6": 0.0104, "7": 0.0001, "8": 0.0206},
+      "note_taux": "taux_effort est une FRACTION (ex. 0.0619 = 6.19%). Diviser par 100 dans le calcul. Le bar√®me legacy n'avait que les cl√©s 1/2/3/4/8 ‚‚‚Ç¨†‚‚Ç¨‚Ñ¢ pour 5/6/7 enfants le code tombait silencieusement sur le taux 1 enfant. Les cl√©s 5/6/7 ont √©t√© ajout√©es (25/08/2026) pour progression arithm√©tique 1‚‚‚Ç¨†‚‚Ç¨‚Ñ¢4."
+    },
+    "nature_salaire_saisi": "Revenu CAF mensuel brut du foyer (avant abattement). Le simulateur URSSAF utilise le net mensuel. Coh√©rence inter-modules : le revenu_caf du devis doit correspondre √† ce qui est saisi dans le simulateur.",
+    "formule": {
+      "cout_horaire": "montant_mensuel_cents / heures_mensuelles",
+      "plafond": "bareme.plafond_horaire_cents",
+      "cout_cap": "min(cout_horaire, plafond) √‚‚Ç¨‚Äù heures_mensuelles",
+      "chr": "bareme.cout_horaire_reference_cents (co√ªt horaire de r√©f√©rence assmat = 4,85 ‚‚‚Ç¨≈°¨/h)",
+      "taux_key": "nb_enfants ‚‚‚Ç¨∞• 8 ‚‚‚Ç¨†‚‚Ç¨‚Ñ¢ '8', sinon str(nb), sinon '1'",
+      "taux_pct": "bareme.taux_effort[taux_key] (exprim√© en FRACTION, ex. 0,0619 = 6,19 %)",
+      "reste_charge_horaire": "co√ªt horaire de garde plafonn√© (‚‚‚Ç¨≈°¨) √‚‚Ç¨‚Äù (revenu mensuel (‚‚‚Ç¨≈°¨) √‚‚Ç¨‚Äù taux_pct) / CHR (‚‚‚Ç¨≈°¨)",
+      "participation_foyer": "reste_charge_horaire √‚‚Ç¨‚Äù heures_mensuelles (reste √† charge mensuel)",
+      "CMG": "max(0, cout_cap ‚À≈ì‚‚Ç¨‚Ñ¢ participation_foyer)"
+    },
+    "proxy_urssaf": {
+      "statut": "PARTIELLEMENT IMPL√‚‚Ç¨∞MENT√‚‚Ç¨∞ : /api/simulate-cout-employeur existe (proxy URSSAF externe) mais PAS de fetch URSSAF auto pour le bar√®me CMG, PAS de cache 24h, PAS de POST /api/cmg-bareme/refresh.",
+      "endpoints": {
+        "POST /api/simulate-cout-employeur": "Proxy vers API URSSAF externe (2002‚‚‚Ç¨≈°¨/CDI par d√©faut, erreur 502 en cas d'√©chec). Test√© par mock (test_simulate_cout_employeur.py).",
+        "GET /api/cmg-bareme": "Bar√®me actuel (workspace ou d√©faut).",
+        "GET /api/cmg-bareme/history": "Historique par ann√©e."
+      },
+      "baremes": "D√©finis statiquement dans CMG_BAREME_HISTORY (main.py, ann√©es 2025 + 2026) et √©ventuellement surcharg√©s via workspace.cmg_bareme_json (PUT /api/settings)."
+    }
+  },
+  "donnees": {
+    "workspace_cmg_bareme_json": "Dict JSON par ann√©e (year, plafond_horaire_cents, cout_horaire_reference_cents, taux_effort). Surcharge le bar√®me par d√©faut. PAS de cout_median/revenu_plancher/revenu_plafond (n'existent pas dans le code) ‚‚‚Äö¨‚‚Ç¨ù v√©rifi√© 01/09/2026.",
+    "devis_fields": "montant_mensuel_cents (auto-calcul√©), cmg_estime_cents, participation_cents, reste_a_charge_cents"
+  },
+  "fonctions": {
+    "_cmg_bareme": "retourne bareme workspace ou d√©faut",
+    "_compute_cmg": "calcul pur (formule CAF post-r√©forme avec CHR)",
+    "_cmg_age_handicap": "√¢ge moyen mois + nb enfants handicap (handicap = +1 enfant dans le taux)",
+    "_apply_devis_amounts": "√©crit les montants sur le devis",
+    "_devis_montant_mensuel": "heures_mensuelles √‚‚Ç¨‚Äù tarif_horaire + jours_mensuels √‚‚Ç¨‚Äù (entretien + repas)"
+  },
+  "endpoints": [
+    {"method": "GET", "route": "/api/cmg-bareme", "auth": "admin", "note": "Bar√®me actuel"},
+    {"method": "GET", "route": "/api/cmg-bareme/history", "auth": "admin", "note": "Historique par ann√©e (main.py L3581)"},
+    {"method": "POST", "route": "/api/devis/calcule", "auth": "admin"},
+    {"method": "GET", "route": "/api/families/{id}/cmg-estimation", "auth": "admin"},
+    {"method": "POST", "route": "/api/devis", "auth": "admin", "note": "CMG auto-calcul√© √† la cr√©ation"},
+    {"method": "PATCH", "route": "/api/devis/{id}", "auth": "admin", "note": "CMG recalcul√©"}
+  ],
+  "pieges": [
+    "Le taux d'effort du bar√®me est exprim√© en FRACTION (ex. 0,0619 = 6,19 %), pas en pourcentage. Multiplier directement par le revenu mensuel.",
+    "Le reste √† charge = co√ªt horaire de garde plafonn√© √‚‚Ç¨‚Äù (revenu mensuel √‚‚Ç¨‚Äù taux) √∑ CHR. Oublier la division par le co√ªt horaire de r√©f√©rence (4,85 ‚‚‚Ç¨≈°¨/h) sur√©value le CMG (bug corrig√© 30/08/2026 : ex. 1188,90 ‚‚‚Ç¨≈°¨ ‚‚‚Ç¨†‚‚Ç¨‚Ñ¢ ~978 ‚‚‚Ç¨≈°¨).",
+    "Le parent isol√© ne r√©duit plus le taux d'effort dans l'estimateur (avantage r√©glementaire = majoration des plafonds de revenus, hors p√©rim√®tre).",
+    "Le bareme est merge field-by-field : si on envoie un partial update, les champs non envoy√©s ne sont pas √©cras√©s.",
+    "L'√¢ge est en MOIS (pas ann√©es). Enfant ‚‚‚Ç¨∞• 6 ans (72 mois) ‚‚‚Ç¨†‚‚Ç¨‚Ñ¢ pas de CMG.",
+    "Si aucune cl√© taux_effort ne matche, le code replie silencieusement sur la cl√© '1' (sous-estimation du CMG). 25/08/2026 : cl√©s 5/6/7 ajoutees pour eviter ce pi√®ge.",
+    "CMG et reste √† charge dans le devis : parent_isole n'a plus d'impact sur le taux (suppression du √‚‚Ç¨‚Äù0,75, 30/08/2026)."
+  ]
+}

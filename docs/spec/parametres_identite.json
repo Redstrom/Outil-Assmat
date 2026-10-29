@@ -1,0 +1,85 @@
+{
+  "module": "Param√®tres et Identit√© de l'outil",
+  "description": "Configuration du workspace : nom de l'outil, ic√¥ne, capacit√©, bar√®mes, unit√©s, table de correspondance OFF unique. Stock√© dans la table workspaces.",
+  "workspace_fields": {
+    "id": "String PK",
+    "name": "String ‚‚‚Äö¨‚‚Ç¨ù nom du workspace (anciennement un nom cod√© en dur)",
+    "capacity": "Integer (1-100, d√©faut 4) ‚‚‚Äö¨‚‚Ç¨ù capacit√© d'accueil (alerte Dashboard si d√©passement, marqu√© dans calendrier par badge orange/rouge)",
+    "default_meal_fee_cents": "Integer nullable ‚‚‚Äö¨‚‚Ç¨ù frais repas par d√©faut (UNIQUEMENT devis/contrat, jamais rentabilit√©/bulletin)",
+    "cmg_bareme_json": "JSON nullable ‚‚‚Äö¨‚‚Ç¨ù bar√®me CMG complet (taux_effort par nb enfants 1-7, cout_horaire_reference_cents=485 par d√©faut)",
+    "cout_horaire_reference_cents": "Integer nullable (d√©faut 485) ‚‚‚Äö¨‚‚Ç¨ù CHR entre dans la formule CMG simplifi√©e post-r√©forme 01/09/2025",
+    "cp_pris_days": "Integer nullable ‚‚‚Äö¨‚‚Ç¨ù jours CP pris (override manuel, appliqu√© dans _conges_legal si non null)",
+    "conges_periods": "JSON nullable ‚‚‚Äö¨‚‚Ç¨ù [{start, end}]",
+    "work_weeks": "Integer nullable (1-52) ‚‚‚Äö¨‚‚Ç¨ù semaines travaill√©es par an (affich√© en lecture seule dans le contrat)",
+    "children_in_charge": "Integer nullable (0-20) ‚‚‚Äö¨‚‚Ç¨ù enfants PROPRES de l'assmat √† charge (impacte UNIQUEMENT les cong√©s pay√©s, +2 jours par enfant plafonn√© √† 30 - jours de base). N'impacte PAS le CMG, ni la rentabilit√©, ni le stock, ni la liste de courses.",
+    "cp_payment_mode": "String nullable ‚‚‚Äö¨‚‚Ç¨ù 'june'/'principal'/'monthly'",
+    "import_profiles_json": "JSON nullable ‚‚‚Äö¨‚‚Ç¨ù profils OCR par magasin (NON UTILIS√‚‚Ç¨∞, voir ¬ß7.3 tutoriel)",
+    "nutrition_targets": "JSON nullable ‚‚‚Äö¨‚‚Ç¨ù cibles nutritionnelles personnalis√©es",
+    "unit_conversions": "JSON nullable ‚‚‚Äö¨‚‚Ç¨ù [{unit, base, factor}]",
+    "entretien_bareme": "JSON nullable ‚‚‚Äö¨‚‚Ç¨ù [{heures_min, montant_cents}] bar√®me d'entretien progressif",
+    "allergen_tag_map": "OBSOLETE 01/09/2026 ‚‚‚Äö¨‚‚Ç¨ù remplac√© par off_tag_map (cat√©gorie=allergene|regime|label). Conserv√© pour r√©trocompatibilite temporaire.",
+    "product_nature_map": "OBSOLETE 01/09/2026 ‚‚‚Äö¨‚‚Ç¨ù remplac√© par off_tag_map (cat√©gorie=nature). Conserv√© pour r√©trocompatibilite temporaire.",
+    "off_tag_map": "JSON nullable ‚‚‚Äö¨‚‚Ç¨ù TABLE UNIQUE [{off_tag, target, category: label|allergene|regime|nature}] depuis 01/09/2026. Mise √† jour au PUT /api/settings ‚‚‚Ç¨†‚‚Ç¨‚Ñ¢ rejoue _apply_off_mapping() sur tous les produits via off_raw (pas de re-import OFF).",
+    "off_target_rules": "JSON ‚‚‚Äö¨‚‚Ç¨ù r√®gles de propagation des cat√©gories OFF vers nature/labels/allergens (ins√©r√© automatiquement si vide au d√©marrage, 31 r√®gles par d√©faut, exception √† 'ne pas injecter de donn√©es par d√©faut').",
+    "meal_age_targets": "JSON nullable ‚‚‚Äö¨‚‚Ç¨ù {tranche_age: pourcentage} proportions repas par √¢ge (BUG fix 30/08/2026 : conserve √† la sauvegarde)",
+    "meal_adult_count": "Integer nullable ‚‚‚Äö¨‚‚Ç¨ù nombre d'adultes foyer pour les courses perso (BUG fix 30/08/2026 : Optional[int] = None pour autoriser 0)",
+    "meal_assmat_children_count": "Integer nullable ‚‚‚Äö¨‚‚Ç¨ù enfants du foyer assmat (50% portion adulte)",
+    "tool_name": "String nullable ‚‚‚Äö¨‚‚Ç¨ù nom personnalis√© de l'outil (affich√© partout, source unique app/backend/__version__.py VERSION=2.1)",
+    "tool_icon": "Text nullable ‚‚‚Äö¨‚‚Ç¨ù data-URL PNG 64√‚‚Ç¨‚Äù64 pour favicon + navbar + badge login",
+    "smtp_host", "smtp_port", "smtp_user", "smtp_password", "smtp_from", "smtp_use_tls": "String nullable ‚‚‚Äö¨‚‚Ç¨ù config SMTP. smtp_user/smtp_password/smtp_from ne sont JAMAIS renvoy√©s par GET /api/settings (renvoient smtp_configured: bool uniquement) ; les inputs sont vides √† l'ouverture et n'envoient au backend que si l'utilisatrice saisit une nouvelle valeur.",
+    "showcase_* (9 champs)": "slogan, missions, services, horaires, pourquoi_moi, hero_image, projet_accueil_pdf, etc. ‚‚‚Äö¨‚‚Ç¨ù backend termin√© : GET /api/parent/showcase + GET /api/parent/showcase/projet-accueil (PDF en visualisation), onglet Pr√©sentation dans parent.html (suite 47e)"
+  },
+  "endpoints": [
+    {"method": "GET", "route": "/api/settings", "auth": "admin", "description": "Lire tous les param√®tres (sauf secrets SMTP)"},
+    {"method": "PUT", "route": "/api/settings", "auth": "admin", "description": "Mettre √† jour (off_tag_map d√©clenche re-propagation _apply_off_mapping sur tous les produits)"},
+    {"method": "POST", "route": "/api/settings/test-email", "auth": "admin", "description": "Test envoi email (succ√®s 200, √©chec 502)"},
+    {"method": "GET", "route": "/api/public/config", "auth": "none", "description": "Public : tool_name + tool_icon (page de connexion)"},
+    {"method": "GET", "route": "/api/public/version", "auth": "none", "description": "Version semver (app/backend/__version__.py)"},
+    {"method": "GET", "route": "/api/config", "auth": "admin", "description": "Config app (capacity, meal_fee)"},
+    {"method": "POST", "route": "/api/admin/reset", "auth": "admin", "description": "Zone de danger : purge m√©tier, garde workspace + admin + off_tag_map + off_target_rules + product_natures (parametres de mapping conserves)"}
+  ],
+  "icon_upload": {
+    "methode": "Pass√©e en base64 data-URL dans le champ tool_icon via PUT /api/settings",
+    "validation": "Must start with 'data:image/', max ~200 Ko",
+    "utilisation": "Favicon (base64‚‚‚Ç¨†‚‚Ç¨‚Ñ¢blob‚‚‚Ç¨†‚‚Ç¨‚Ñ¢link tag), badge page de connexion, ic√¥ne navbar. Si aucune icone configuree, l'element <link rel='icon'> est supprime (evite 404 sur /favicon.ico)."
+  },
+  "entretien_bareme_defaut": [
+    {"heures_min": 0, "montant_cents": 300},
+    {"heures_min": 5, "montant_cents": null, "note": "null = tarif contrat"},
+    {"heures_min": 9, "montant_cents": 600},
+    {"heures_min": 11, "montant_cents": 750}
+  ],
+  "nutrition_defaut": {
+    "energy_kcal": 1100,
+    "proteins_g": 30,
+    "fat_g": 38,
+    "carbohydrates_g": 150,
+    "sugars_g": 35,
+    "salt_g": 2,
+    "fiber_g": 15
+  },
+  "admin_reset": {
+    "reset": ["capacity", "default_meal_fee_cents", "cmg_bareme_json", "cout_horaire_reference_cents", "cp_pris_days", "conges_periods", "work_weeks", "children_in_charge", "cp_payment_mode", "import_profiles_json", "nutrition_targets", "unit_conversions", "entretien_bareme", "meal_age_targets", "meal_adult_count", "meal_assmat_children_count", "showcase_*"],
+    "preserved": ["tool_name", "tool_icon", "name", "off_tag_map", "off_target_rules", "product_natures", "smtp_*"],
+    "response": "POST /api/admin/reset renvoie {status, deleted: {...}, preserved: [...]} pour que l'UI sache ce qui a √©t√© conserv√©."
+  },
+  "modeles_ajoutes": [
+    "credit_impot_cents sur Devis",
+    "garde_alternee sur Family",
+    "AuthorizedContact pour contacts autorises/urgence",
+    "Product.safety_stock (Float, nullable, seuil minimum A.9)",
+    "Product.off_raw (JSON, nullable, donn√©es brutes OFF)",
+    "Workspace.meal_adult_count/meal_assmat_children_count Optional[int] = None (BUG fix 30/08/2026)",
+    "Workspace.cout_horaire_reference_cents (d√©faut 485)",
+    "Workspace.showcase_* (9 champs) ‚‚‚Äö¨‚‚Ç¨ù chantier vitrine parent"
+  ],
+  "migration_auto": "_apply_column_migrations(database.py) ‚‚‚Äö¨‚‚Ç¨ù d√©tecte les colonnes manquantes SQLite et les ajoute au d√©marrage. Ajouter une colonne au mod√®le SUFFIT.",
+  "pieges": [
+    "Ne pas confondre tool_name (nom de l'outil) avec name (nom du workspace). Les deux existent.",
+    "tool_icon en data-URL : la taille est limit√©e √† ~200 Ko. Si l'image est trop lourde, l'upload est rejet√©.",
+    "Les param√®tres CP, CMG, entretien sont TOUJOURS actifs ‚‚‚Äö¨‚‚Ç¨ù le workspace est l'endroit unique de configuration.",
+    "L'admin reset PRESERVE tool_name, tool_icon, off_tag_map, off_target_rules, product_natures, smtp_* (le mapping de l'assmat est pr√©cieux, ne pas le perdre).",
+    "off_tag_map est la table UNIQUE depuis 01/09/2026 (anciennes allergen_tag_map + product_nature_map obsoletes, retrocompatibilite temporaire).",
+    "children_in_charge = enfants de l'ASSMAT √† charge, PAS les enfants accueillis. N'impacte PAS le CMG (qui utilise devis.nb_enfants_charge)."
+  ]
+}

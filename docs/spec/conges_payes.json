@@ -1,0 +1,45 @@
+{
+  "module": "Cong√©s pay√©s (CP)",
+  "description": "Calcul l√©gal des cong√©s pay√©s de l'assistante maternelle. Exercice : 1er juin N-1 au 31 mai N. Bonus enfants √† charge UNIQUEMENT pour les CP (cf. message 03/09/2026 17h04).",
+  "regles_metier": {
+    "exercice": "Du 1er juin N-1 au 31 mai N (code du travail)",
+    "acquisition": "2,5 jours ouvr√©s par semaine travaill√©e (formule : semaines / 4 √‚‚Ç¨‚Äù 2,5)",
+    "cap": "30 jours maximum (base + bonus enfants)",
+    "bonus_enfants": "+2 jours par enfant < 15 ans, born√© √† ne pas d√©passer 30 jours total. Source : workspace.children_in_charge (enfants PROPRES de l'assmat √† charge). N'impacte QUE les CP, PAS la CMG, PAS la rentabilit√©, PAS le stock, PAS la liste de courses.",
+    "compteur_temps_reel": "Si contrat en cours : seules les semaines r√©ellement travaill√©es (jusqu'√† AUJOURD'HUI) sont compt√©es. Ex. : contrat du 17/08/2026 = ~0 semaine le 19/08 = 0 jour acquis. += 2,5j tous les 4 semaines r√©elles.",
+    "jours_pris": "Compt√©s dans les conges_periods (liste [{start, end}]) sauf dimanches",
+    "repartition_familles": "Proportionnelle au nombre de semaines actives par famille (status/contrat/is_active) ‚‚‚Äö¨‚‚Ç¨ù r√©partition par famille au prorata de ses semaines actives sur le total",
+    "formule_exercice_termine": "jours_bruts = ceil((work_weeks / 4) √‚‚Ç¨‚Äù 2,5) ‚‚‚Ç¨†‚‚Ç¨‚Ñ¢ cap 30",
+    "formule_exercice_en_cours": "jours_bruts = floor((work_weeks / 4) √‚‚Ç¨‚Äù 2,5 √‚‚Ç¨‚Äù 100) / 100 ‚‚‚Ç¨†‚‚Ç¨‚Ñ¢ cap 30",
+    "override_cp_pris_days": "Si workspace.cp_pris_days is not None ‚‚‚Ç¨†‚‚Ç¨‚Ñ¢ pris = cp_pris_days (surcharge le calcul auto depuis conges_periods). Test : test_conges_override_manuel_cp_pris_days."
+  },
+  "donnees": {
+    "workspace_cp_pris_days": "Override manuel (int >= 0, nullable). Si d√©fini, surcharge le calcul automatique des periods (l.3306-3307 de main.py).",
+    "workspace_conges_periods": "JSON liste [{start: YYYY-MM-DD, end: YYYY-MM-DD}], tri√©e chronologiquement",
+    "workspace_work_weeks": "int 1-52, fallback si pas de contrat actif",
+    "workspace_children_in_charge": "int 0-20, bonus +2j par enfant (enfants de l'ASSMAT, <15 ans). UNIQUEMENT pour les CP.",
+    "workspace_cp_payment_mode": "\"june\" / \"principal\" / \"monthly\" / None"
+  },
+  "fonctions": {
+    "_conges_legal": "main.py ‚‚‚Äö¨‚‚Ç¨ù calcul complet (base, bonus, pris via periods + override, restants, r√©partition familles)",
+    "conges_forecast": "GET /api/conges/forecast ‚‚‚Äö¨‚‚Ç¨ù projection CP fin d'exercice bas√©e sur le rythme actuel d'acquisition (workspace.children_in_charge +2j/enfant plafonn√© 30 - jours_base)"
+  },
+  "endpoints": [
+    {"method": "GET", "route": "/api/conges/calc", "auth": "admin", "description": "Calcul CP. Query: period_year"},
+    {"method": "GET", "route": "/api/conges/forecast", "auth": "admin", "description": "Projection CP fin d'exercice (bonus enfants inclus)"},
+    {"method": "GET", "route": "/api/annual-recap", "auth": "admin", "description": "Expose cp_total_days, cp_pris_days, cp_restants"},
+    {"method": "PUT", "route": "/api/settings", "auth": "admin", "description": "Met √† jour cp_pris_days, conges_periods, work_weeks, children_in_charge, cp_payment_mode"},
+    {"method": "GET", "route": "/api/calendar/events", "auth": "admin", "description": "Affiche les cong√©s dans le calendrier (conge_start, conge_end par jour)"}
+  ],
+  "comportement_frontend": {
+    "onglet_conges": "Vue mensuelle (onglet default) + Vue annuelle. Colonne jours_acquis avec ic√¥ne info. Recommandation si compteur 0 en d√©but d'exercice. Calendrier adoss√© √† l'exercice (juin N-1 ‚‚‚Ç¨†‚‚Ç¨‚Ñ¢ mai N) avec navigation born√©e. Selection exercice via select. Projection fin d'exercice en bas de page.",
+    "recap_annuel": "Barre de progression (pris/acquis), ic√¥ne info avec d√©tail exercice."
+  },
+  "pieges": [
+    "Ne JAMAIS projeter l'acquisition sur 12 mois : le compteur est bas√© sur le R√‚‚Ç¨∞ALIS√‚‚Ç¨∞ (semaines effectives).",
+    "Le cp_pris_days manuel est prioritaire sur le calcul auto si renseign√© (cf. main.py l.3306-3307).",
+    "Le calcul capped √† aujourd'hui fait que 0j en d√©but d'exercice est NORMAL, pas un bug.",
+    "children_in_charge = enfants de l'ASSMAT √† charge. N'impacte PAS la CMG (utiliser devis.nb_enfants_charge pour le taux d'effort).",
+    "Le calendrier frontend doit √™tre adoss√© √† l'exercice (juin ‚‚‚Ç¨†‚‚Ç¨‚Ñ¢ mai), pas √† l'ann√©e civile, sinon les jours de janvier‚‚‚Ç¨†‚‚Ç¨‚Ñ¢mai apparaissent hors exercice et 'jours_pris' reste √† 0."
+  ]
+}

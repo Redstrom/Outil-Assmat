@@ -1,0 +1,130 @@
+{
+  "module": "Familles, Règlements et Devis",
+  "description": "Gestion des familles, enfants, devis (devis ��€��€™ contrat), tarifs par période, règlements, frais indirects, rentabilité, documents et relevés PDF.",
+  "familles": {
+    "modeles": {
+      "Family": "id, name, status (draft/pending/active/closed), contract_start_date, contract_end_date, weekly_schedule, special_requests, hourly_rate, maintenance_fee, max_additional_fees, payment_mode, payment_delay_days, absence_policy, revenus_caf_mensuel_cents, revenu_fiscal_n2_cents, parent_isole, garde_alternée, reconciliation_keywords",
+      "Guardian": "family_id, first_name, last_name, email, phone, is_primary (PAS de champ role)",
+      "Child": "family_id, first_name, last_name, birth_date, situation_handicap",
+      "FamilyTariff": "family_id, start_date, hourly_rate, maintenance_fee, meal_fee (nullable = workspace default), comment",
+      "FamilyDocument": "family_id, filename, stored_name, description, content_type, size_bytes, shared (parent-visible), child_id, document_type (doc/pai)"
+    },
+    "statuts": {
+      "draft": "Brouillon",
+      "pending": "En attente ��‚��€� passe automatiquement à 'active' à la date de contract_start_date (via _auto_update_family_status)",
+      "active": "Famille active",
+      "closed": "Famille clôturée ��‚��€� passe auto à 'closed' si contract_end_date < today (via _auto_update_family_status)"
+    },
+    "auto_status": "_auto_update_family_status(db) synchronise les statuts selon les dates de contrat. Appelée dans list_families, _rentabilite_base_rows, payments_overview, _conges_legal.",
+    "tarif_periodise": "_current_tariff(family) retourne le FamilyTariff le plus récent avec start_date <= today. Fallback sur hourly_rate/maintenance_fee de la Family.",
+    "tarif_repas_metier": "Le meal_fee de FamilyTariff nullable = fallback sur workspace.default_meal_fee_cents. ATTENTION : default_meal_fee_cents est utilisé UNIQUEMENT pour devis/contrat. En rentabilité/bulletin, le tarif repas facturé = tarif réel de la période tarifaire (_real_meal_fee, 0 si absent). Ne JAMAIS utiliser le défaut dans la rentabilité."
+  },
+  "devis": {
+    "modeles": {
+      "Devis": "id, family_id (nullable), enfant_prenom, enfant_naissance, enfant_handicap, parent_isole, statut, dates (premier_contact, entretien, envoi_devis, reponse_parents), nb_heures_semaine, nb_jours_semaine, tarif_horaire_cents, entretien_jour_cents, repas_jour_cents, revenu_caf_mensuel_cents, revenu_fiscal_n2_cents, nb_enfants_charge, montant_mensuel_cents, cmg_estime_cents, participation_cents, reste_a_charge_cents, credit_impot_cents, notes"
+    },
+    "statuts": ["contact", "entretien", "devis_envoye", "accord", "refuse"],
+    "calcul_auto": "_apply_devis_amounts() écrit montant_mensuel_cents, cmg_estime_cents, participation_cents, reste_a_charge_cents, credit_impot_cents à chaque création/mise à jour. _sync_family_from_devis recopie dans la Family : hourly_rate, maintenance_fee, parent_isole, revenus_caf_mensuel_cents, revenu_fiscal_n2_cents (au POST + au PATCH statut='accord').",
+    "credit_impot": "50% du reste à charge (après CMG). Divisé par 2 si garde_alternée = True.",
+    "suppression": "DELETE /api/devis/{id} supprime UNIQUEMENT le devis. La famille associée est conservée (confirmation UI explicite).",
+    "pipeline_automatique": "Au passage statut='accord' : la famille passe en 'pending' (ou reste si déjà active/closed). Bascule auto à 'active' à contract_start_date via _auto_update_family_status."
+  },
+  "reglements": {
+    "modeles": {
+      "FamilyPayment": "family_id, year, month, status (impayé/partiel/payé/exonéré), comment, paid_late, payment_date. Unique (family_id, year, month).",
+      "FamilyIndirectCost": "family_id, year, month, label, amount_cents. PAS de contrainte d'unicité (plusieurs lignes par famille/mois, label différents)."
+    },
+    "statuts_paiement": ["impayé", "partiel", "payé", "exonéré"],
+    "frais_indirects": "Les frais indirects (surtaxe) sont ventilés proportionnellement aux jours de présence entre les enfants d'une même famille.",
+    "fenetrage_contrat": "payments_overview démarre à contract_start_date (pas aujourd'hui). /api/payments filtre par plage de contrat."
+  },
+  "rentabilite": {
+    "principe": "Basée sur le R��€�ALIS��€� uniquement (contrats réels, prorata temps réel). Jamais de projection année pleine.",
+    "revenus": "tarif_horaire ��€” heures + entretien ��€” jours + repas ��€” repas (tarif R��€�EL de la période, pas le défaut workspace)",
+    "depenses": "Préfixé 'Frais' = ligne de revenu négatif dans le relevé",
+    "frais_indirects": "Montant supplémentaire par famille/mois, ventilé proportionnellement aux jours de présence.",
+    "filtre": "Seules les familles status='active' sont incluses dans la rentabilité (depuis la correction 01/09/2026, avant : draft/pending/closed inclus)."
+  },
+  "releve_pdf": {
+    "fonction": "get_monthly_report_pdf(year, month, family_id) ��‚��€� bulletin mensuel",
+    "contenu": "En-tête (workspace.tool_name), tableau présence jours/heures/réalisé, frais indirects si > 0, montant facturé (via _family_month_montant depuis 01/09/2026, corrigeait AttributeError sur p.amount_cents inexistant), pied avec nom de l'outil",
+    "technique": "reportlab, A4 PORTRAIT, SimpleDocTemplate, compression FlateDecode du texte (les tests vérifient le JSON non compressé, pas la string brute du PDF)"
+  },
+  "attestation_annuelle": {
+    "endpoint": "GET /api/families/{id}/payment-certificate/{year}",
+    "contenu": "PDF récapitulatif annuel des paiements (mois par mois, statut, montant facturé via _family_month_montant). Sert au crédit d'impôt."
+  },
+  "bulletin_mensuel": {
+    "endpoint": "GET /api/reports/monthly/{y}/{m}/{fid}/bulletin",
+    "contenu": "summary {revenue_cents, entretien_cents, surtaxe_cents, meals_cents, montant_total_cents, indirect_cents, cmg_estime_cents, participation_cents, avec_cmg_cents}",
+    "calcul_salaire_net": "inclut heures complémentaires + frais indirects (depuis 27/08/2026, BUG #8). Le _monthly_family_finance fantôme décrit dans d'anciennes specs N'EXISTE PAS, c'est bien get_monthly_bulletin.",
+    "declaration_pajemploi": "DEPUIS 06/09/2026 : la déclaration Pajemploi est faite ENFANT PAR ENFANT. Chaque entrée de children[] porte un bloc 'declaration' {salaire_net, heures_travaillees, heures_complementaires, indemnites_entretien, frais_repas, montant_total, date_debut, date_fin} (montant_total = salaire + entretien + repas + pénalités de l'enfant). declaration_hint global est CONSERV��€� pour compat (cumul + frais indirects)."
+  },
+  "endpoints_familles": [
+    {"method": "GET", "route": "/api/families", "note": "Liste + auto-pending��€��€™active (appelle _auto_update_family_status)"},
+    {"method": "POST", "route": "/api/families", "note": "Crée une famille (status par défaut: draft)"},
+    {"method": "PATCH", "route": "/api/families/{id}"},
+    {"method": "DELETE", "route": "/api/families/{id}", "auth": "admin-only", "note": "Suppression cascade (enfants, contrats, devis, paiements, dépenses, activités, tuteurs, comptes parents liés). Action irréversible. Renvoie résumé des entités supprimées."},
+    {"method": "GET", "route": "/api/families/{id}/tariffs"},
+    {"method": "POST", "route": "/api/families/{id}/tariffs"},
+    {"method": "POST", "route": "/api/families/{id}/tariffs/init-from-contract"},
+    {"method": "DELETE", "route": "/api/families/{id}/tariffs/{tid}"},
+    {"method": "GET", "route": "/api/families/{id}/indirect-cost", "note": "Liste lignes (query: year, month)"},
+    {"method": "POST", "route": "/api/families/{id}/indirect-cost"},
+    {"method": "PATCH", "route": "/api/families/{id}/indirect-cost/{cost_id}"},
+    {"method": "DELETE", "route": "/api/families/{id}/indirect-cost/{cost_id}"},
+    {"method": "DELETE", "route": "/api/families/{id}/indirect-cost", "note": "Suppression legacy (query: year, month)"},
+    {"method": "GET", "route": "/api/families/{id}/payment-certificate/{year}", "note": "PDF attestation annuelle"},
+    {"method": "GET", "route": "/api/families/{id}/cmg-estimation", "note": "Estimation CMG famille (cohérent avec le devis)"}
+  ],
+  "endpoints_devis": [
+    {"method": "POST", "route": "/api/devis/calcule", "auth": "admin"},
+    {"method": "GET", "route": "/api/devis", "auth": "admin"},
+    {"method": "POST", "route": "/api/devis", "auth": "admin", "note": "CMG auto-calculé + sync famille"},
+    {"method": "PATCH", "route": "/api/devis/{id}", "auth": "admin", "note": "CMG recalculé + sync famille"},
+    {"method": "DELETE", "route": "/api/devis/{id}", "auth": "admin", "note": "Supprime le devis uniquement (famille conservée)"},
+    {"method": "GET", "route": "/api/devis/{id}/pdf", "auth": "admin", "note": "PDF binaire (%PDF) avec bareme CMG, charges, reste à charge, credit impot, revenu N-2"}
+  ],
+  "endpoints_reglements": [
+    {"method": "GET", "route": "/api/payments/overview", "note": "Démarre à contract_start_date"},
+    {"method": "GET", "route": "/api/payments", "note": "Filtré par plage de contrat"},
+    {"method": "POST", "route": "/api/payments"},
+    {"method": "PATCH", "route": "/api/payments/{id}"}
+  ],
+  "endpoints_reports": [
+    {"method": "GET", "route": "/api/reports/monthly/{y}/{m}/{fid}"},
+    {"method": "GET", "route": "/api/reports/monthly/{y}/{m}/{fid}/pdf"},
+    {"method": "GET", "route": "/api/reports/monthly/{y}/{m}/{fid}/bulletin"}
+  ],
+  "endpoints_documents": [
+    {"method": "POST", "route": "/api/documents", "auth": "admin"},
+    {"method": "GET", "route": "/api/documents"},
+    {"method": "PATCH", "route": "/api/documents/{id}"},
+    {"method": "GET", "route": "/api/documents/{id}/download"},
+    {"method": "POST", "route": "/api/documents/{id}/send-email", "auth": "admin", "note": "Envoi pièce jointe par email (config SMTP requise)"}
+  ],
+  "endpoints_contacts": [
+    {"method": "GET", "route": "/api/children/{child_id}/contacts", "note": "Liste contacts autorisés (admin + parent du bon family_id)"},
+    {"method": "POST", "route": "/api/children/{child_id}/contacts", "auth": "admin-only"},
+    {"method": "PATCH", "route": "/api/contacts/{contact_id}", "auth": "admin-only"},
+    {"method": "DELETE", "route": "/api/contacts/{contact_id}", "auth": "admin-only"}
+  ],
+  "bugs_resolus": [
+    {"id": "BUG-006", "titre": "Devis ne s'enregistre pas", "correction": "R��€�SOLU : workspace_id présent, création auto de famille avec workspace_id"},
+    {"id": "BUG-007", "titre": "Contact 2 impossible a sauvegarder", "correction": "R��€�SOLU : GUARDIAN_FAMILY_ID mis à jour (admin.html L3058), FK family_id contraint"},
+    {"id": "BUG-008", "titre": "Reglement : date debut != date contrat", "correction": "R��€�SOLU : payments/overview démarre à contract_start_date"},
+    {"id": "BUG-009", "titre": "Champ date fin contrat absent UI", "correction": "R��€�SOLU : input famContractEndDate relié au payload"},
+    {"id": "BUG-PDF-001", "titre": "Relevé PDF montant absent", "correction": "R��€�SOLU 31/08/2026 : _family_month_montant remplace la lecture inexistante p.amount_cents"},
+    {"id": "BUG-FAM-002", "titre": "Devis: erreur 'revenu_caf_mensuel_cents is an invalid keyword argument for Family'", "correction": "R��€�SOLU 30/08/2026 : retrait du kwarg dans la création de Family (c'est un champ de Devis)"}
+  ],
+  "pieges": [
+    "La bascule pending��€��€™active et active��€��€™closed se fait à chaque appel via _auto_update_family_status, pas de webhook dédié.",
+    "FamilyPayment et FamilyIndirectCost sont distincts de Invoice/Payment (qui n'existent pas). Ne JAMAIS recréer Invoice.",
+    "Le relevé PDF utilise workspace.tool_name, jamais de nom codé en dur.",
+    "La rentabilité est toujours sur le R��€�ALIS��€�, jamais sur des projections.",
+    "Le meal_fee de FamilyTariff nullable = fallback sur workspace.default_meal_fee_cents UNIQUEMENT en devis/contrat. En rentabilité/bulletin, _real_meal_fee (0 si absent).",
+    "Le PDF utilise reportlab avec compression FlateDecode : tester le JSON non compressé, pas la string brute du PDF.",
+    "GUARDIAN_FAMILY_ID doit etre mis a jour dans editGuardian et deleteGuardian ��‚��€� sinon rechargement liste casse.",
+    "Les apostrophes dans les noms/emails guardiens cassent l'onclick inline dans admin.html (sanitize encode mais HTML decode)."
+  ]
+}

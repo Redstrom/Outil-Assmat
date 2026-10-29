@@ -1,0 +1,143 @@
+{
+  "module": "Stock, Menus et Courses",
+  "description": "Gestion du stock alimentaire (produits, mouvements, CMP), recettes, menus hebdomadaires, nutrition, liste de courses et session de scan code-barres (A.9).",
+
+  "stock": {
+    "modeles": {
+      "Product": "id, name, unit (g/ml/unit), quantity_in_stock, cmp (CMP cents, Float), safety_stock (Float, nullable, seuil minimum A.9), labels, allergens, restrictions, nutrition, nutriscore, nova_group, barcode, nature, off_raw (JSON, nullable, donn√©es brutes OFF pour re-mapping)",
+      "StockMovement": "id, product_id, product_name (snapshot), type (purchase/consume/adjust/create), quantity (sign√©, unit√© de base, Float), unit, price_cents, cmp_cents (CMP fig√©), balance_after, note, date",
+      "StockConsumption": "id, product_id, product_name (snapshot), quantity, unit, cmp_cents (CMP fig√©), date",
+      "ScanSession + ScanItem": "Session temporaire de scan code-barres (camera + manuelle). ScanItem contient barcode, name (rempli par enrich OFF), unit, quantity, price_cents, source (lookup_barcode / manual / existing_product). Validation finale ‚‚‚Ç¨†‚‚Ç¨‚Ñ¢ POST /api/products ou PATCH stock."
+    },
+    "unites": "Base : g, ml, unit. Conversions configurables : kg‚‚‚Ç¨†‚‚Ç¨‚Ñ¢1000g, cl‚‚‚Ç¨†‚‚Ç¨‚Ñ¢10ml, cuill√®re √† soupe‚‚‚Ç¨†‚‚Ç¨‚Ñ¢15g, etc. Les stocks sont TOUJOURS en unit√© de base.",
+    "table_off_unique": {
+      "modele": "Workspace.off_tag_map (JSON, list[{off_tag, target, category}])",
+      "categories": ["label", "allergene", "regime", "nature"],
+      "remplacement_legacy": "allergen_tag_map + product_nature_map (ancienne double table) sont obsoletes. _get_off_tag_map fusionne encore les anciennes pour r√©trocompatibilite (jusqu'√† purge compl√®te des bases existantes).",
+      "auto_propagation": "apply_weekly_menu / validate_scan_session / PATCH /api/products/{id} (barcode) ‚‚‚Ç¨†‚‚Ç¨‚Ñ¢ _lookup_openfoodfacts + _apply_off_mapping : (1) ajoute les tags non mappes avec target vide dans off_tag_map + unmapped_off_tags (notification), (2) met √† jour labels/allergens/restrictions/nature du produit, (3) deduplique par distinct() √† la validation de session de scan pour eviter les doublons. Au PUT /api/settings (off_tag_map) ‚‚‚Ç¨†‚‚Ç¨‚Ñ¢ update_settings() rejoue _apply_off_mapping() sur tous les produits via off_raw (pas de re-import OFF).",
+      "bug_kiwi": "Pour les r√©gimes 'Vegetarian'/'Vegan' presents dans off_compatible_diets_list : JAMAIS stock√©s comme labels ou allergens (exclusion regles_metier.vegan_vegetarian_excluded_from_labels_allergens).",
+      "categorie_nature_via_propagation": "create_product_from_barcode et validate_scan_session : nature initialis√©e depuis off.nature (via _apply_off_mapping) au lieu d'√™tre uniquement recalcul√©e par les entr√©es category==nature. Bug corrig√© : avant, nature = cl (tag brut) au lieu de nature = _lookup[cl] (label FR).",
+      "tags_mappe_avec_cible_vide": "Un tag pr√©sent dans la table avec une cible (mapped_tag_keys) n'est plus signale comme non-mappe, m√™me si sa cible n'est pas dans *_ALLOWED."
+    },
+    "cmp": "Co√ªt Moyen Pond√©r√© (Float, 2 d√©cimales). √‚‚Äö¨ l'achat : new_cmp = ((old_qty √‚‚Ç¨‚Äù old_cmp) + prix_achat) / total_qty. Fig√© au moment de la consommation dans StockConsumption. Arrondi √† 2 d√©cimales (0,33 c/g) ‚‚‚Ç¨†‚‚Ç¨‚Ñ¢ tol√©rance dans les tests.",
+    "mouvements": "purchase (achat), consume (consommation), adjust (ajustement), create (cr√©ation produit). Le stock = somme des mouvements.",
+    "fournisseur_photos_enfants": "SECURITE : les photos des enfants NE sont JAMAIS exposees dans le stock. Les produits peuvent avoir une image (off.image_front_url) qui n'est PAS un enfant.",
+    "seuil_securite_A9": {
+      "champ": "Product.safety_stock (Float, nullable, dans l'unite du produit)",
+      "comportement": "Si safety_stock > 0 et > to_buy calcule : to_buy est forc√© √† safety_stock (MINIMUM, jamais plafond). Pas de %, pas de FIFO, l'assmat decide. Ic√¥ne ‚≈°† dans la cellule '√‚‚Äö¨ acheter' avec tooltip 'Forc√© par le seuil de s√©curit√© (X unit√©)'.",
+      "test": "test_safety_stock_forces_minimum_to_buy (test_safety_stock.py)"
+    }
+  },
+
+  "recettes": {
+    "modeles": {"Recipe": "id, name, ingredients (JSON [{product_id, amount}]), base_cost (cents)"},
+    "note": "Recipe CRUD est READ-ONLY : uniquement GET /api/recipes. Pas de POST/PATCH/DELETE.",
+    "calcul cout": "base_cost = somme(product.cmp √‚‚Ç¨‚Äù amount) pour chaque ingr√©dient"
+  },
+
+  "menus": {
+    "modeles": {
+      "WeeklyMenu": "id, year (ISO), week (ISO), entries (JSON), updated_at. Unique (year, week).",
+      "FavoriteMenu": "id, workspace_id, name, dishes (JSON), recipe_url, image (filename, servie par GET /api/menus/favorites/{id}/image)"
+    },
+    "format_entries": {
+      "day_of_week": "1=lundi √† 7=dimanche",
+      "meals": "[{type: petit_dejeuner|collation|dejeuner|gouter|diner, ingredients: [{product_id, amount, unit, replace_for: [child_ids]}]}]",
+      "replace_for": "Liste d'IDs enfants pour qui cet ingredient est REMPLACE. C'est un REMPLACEMENT d'ingr√©dient (enfant allergique re√ßoit un autre ingredient), PAS une restriction r√©gime. Calcul : ingredient original = (total_enfants - len(replace_for)) √‚‚Ç¨‚Äù amount, ingredient de remplacement = len(replace_for) √‚‚Ç¨‚Äù amount. Le code apply_weekly_menu (main.py L10799) le gere correctement."
+    },
+    "types_repas": ["petit_dejeuner", "collation", "dejeuner", "gouter", "diner"],
+    "poids_journee_atmat": {
+      "MEAL_DAY_WEIGHTS": {"petit_dejeuner": 0.20, "collation": 0.075, "dejeuner": 0.375, "gouter": 0.10, "diner": 0.25},
+      "usage": "Cible nutritionnelle = valeur journaliere √‚‚Ç¨‚Äù somme des poids des repas SERVIS (avec ingredients). Une couverture ~100% signifie que les repas servis couvrent bien cette part de la journee.",
+      "test": "test_menu_nutrition_atmat_3_repas_55pct (test_carnet_avance.py)"
+    },
+    "apply_menu": "POST /api/menus/apply ‚‚‚Äö¨‚‚Ç¨ù d√©cr√©mente le stock. Quantit√© par personne (1 portion = 1 adulte). R√©guliers : amount √‚‚Ç¨‚Äù Œ£(child_pct/100). Remplacement : amount √‚‚Ç¨‚Äù len(eligible). Cr√©e StockConsumption (CMP fig√©) + StockMovement (consume). Retourne les ruptures. Blocage HTTP 400 si day_date > today (consommer dans le futur interdit).",
+    "consommation_theorique": "Menus enregistr√©s mais PAS encore appliqu√©s = consommation th√©orique. La liste de courses tient compte du stock r√©el (en_stock) et des consommations th√©oriques (pro + foyer) pour calculer to_buy."
+  },
+
+  "courses": {
+    "semaine": "GET /api/menus/shopping-list?year=&week= ‚‚‚Äö¨‚‚Ç¨ù manquants de cette semaine (pr√©sence r√©elle = pointages).",
+    "periode_libre": "GET /api/menus/shopping-list-period?start=&end= ‚‚‚Äö¨‚‚Ç¨ù manquants sur la p√©riode (planning theorique).",
+    "regle_metier_finale_03_09_2026": {
+      "to_buy": "max(0, total_needed - in_stock) ‚‚‚Ç¨†‚‚Ç¨‚Ñ¢ la liste de courses sert pour le pro ET le perso (l'assmat fait UN seul panier). Si Product.safety_stock > 0 et > to_buy calcule ‚‚‚Ç¨†‚‚Ç¨‚Ñ¢ to_buy = safety_stock (minimum, ‚≈°† icone).",
+      "stock_restant_fin_semaine": "in_stock - stock_professionnel (pr√©visualisation fin de semaine pour le c√¥t√© pro uniquement).",
+      "apply_menu_decompte": "'Appliquer le menu' d√©duit UNIQUEMENT le besoin pro du stock (stock_professionnel), jamais le foyer.",
+      "famille_assmat": "Colonne informative uniquement (jamais int√©gr√©e √† to_buy ni d√©duite du stock). Adulte = 1 portion, enfant foyer = 50% portion (meal_adult_count √‚‚Ç¨‚Äù 1 + meal_assmat_children_count √‚‚Ç¨‚Äù 0.5).",
+      "tests_ verrou": "test_shopping_list_to_buy_based_on_stock_pro_only (verrou), test_shopping_list_apply_consume_only_pro_from_stock (verrou), test_safety_stock_forces_minimum_to_buy (A.9)"
+    },
+    "todo_A9bis": {
+      "comportement": "Les cases √† cocher de la liste de courses FONT office de TODO. Cocher ‚‚‚Ç¨†‚‚Ç¨‚Ñ¢ ligne BARR√‚‚Ç¨∞E mais VISIBLE (jamais masqu√©e). √‚‚Ç¨∞tat en sessionStorage[shopping-done-{year}-{week}] (par semaine, par session navigateur).",
+      "fonction": "toggleShopItem(this, 'KEY') ajoute/retire les classes line-through opacity-60 sur la ligne tr[data-key=...] et persiste le Set JSON.",
+      "test": "test_shopping_list_todo_checkbox_persists_by_week (test_frontend_real.py, Playwright)"
+    },
+    "refacto": "_compute_shopping_needs partagee entre les 2 endpoints (proportions par √¢ge + family_pct_sum + replace_for). _enrich_items_with_stock ajoute in_stock + to_buy. _shopping_items_from_needs construit la liste finale. Vue semaine = pr√©sence r√©elle, vue p√©riode = planning."
+  },
+
+  "endpoints_stock": [
+    {"method": "GET", "route": "/api/products", "note": "Liste avec safety_stock expos√©"},
+    {"method": "POST", "route": "/api/products", "note": "Cr√©e avec safety_stock nullable"},
+    {"method": "PATCH", "route": "/api/products/{id}", "note": "Modif info produit (name, safety_stock, ...)"},
+    {"method": "POST", "route": "/api/products/purchase", "note": "Achat + CMP update"},
+    {"method": "POST", "route": "/api/products/lookup-barcode", "note": "Lookup OpenFoodFacts (ne cr√©e PAS)"},
+    {"method": "POST", "route": "/api/products/from-barcode", "note": "Cr√©er depuis barcode"},
+    {"method": "GET", "route": "/api/products/{id}/movements", "note": "20 max dans la fiche (sorties cachees par d√©faut)"},
+    {"method": "POST", "route": "/api/products/{id}/movements", "note": "Mouvement stock"},
+    {"method": "PUT", "route": "/api/products/{id}/movements/{mid}", "note": "Modif mouvement"},
+    {"method": "DELETE", "route": "/api/products/{id}/movements/{mid}", "note": "Suppression mouvement"},
+    {"method": "GET", "route": "/api/stock/movements", "note": "Mouvements r√©cents globaux (cache en sessionStorage)"},
+    {"method": "POST/PATCH/DELETE", "route": "/api/scan-sessions[/{id}/items/{item_id}]", "note": "Session de scan + enrichissement OFF + validation. PATCH item accepte et persiste nature (07/09/2026) ; enrich renvoie nature ; validate applique item.nature (saisie manuelle) en priorit√© sur OFF"},
+    {"method": "GET", "route": "/api/unit-conversions"}
+  ],
+
+  "endpoints_menus": [
+    {"method": "GET", "route": "/api/menus", "note": "Liste menus semaine"},
+    {"method": "POST", "route": "/api/menus", "note": "Upsert"},
+    {"method": "POST", "route": "/api/menus/apply", "note": "D√©cr√©mente stock + cr√©e StockConsumption + StockMovement"},
+    {"method": "DELETE", "route": "/api/menus/meal", "note": "Supprime un seul type de repas (year+week+day_of_week+meal_type)"},
+    {"method": "GET", "route": "/api/menus/nutrition", "note": "Jauges nutritionnelles par personne"},
+    {"method": "GET", "route": "/api/menus/breakdown", "note": "R√©partition par enfant pr√©sent (filtre famille pour parent)"},
+    {"method": "GET", "route": "/api/menus/shopping-list", "note": "Liste de courses semaine ISO (pr√©sence r√©elle)"},
+    {"method": "GET", "route": "/api/menus/shopping-list-period", "note": "Liste de courses p√©riode libre (planning)"},
+    {"method": "GET/POST/PATCH/DELETE", "route": "/api/menus/favorites[/{id}/image]", "note": "Favoris menus + image upload (html5-qrcode local)"}
+  ],
+
+  "endpoints_ocr": [
+    {"method": "NON_IMPLEMENTE", "route": "/api/imports/ocr|parse|pdf|stock|profiles", "note": "FICTIF ‚‚‚Äö¨‚‚Ç¨ù aucune route /api/imports/* n'existe (correspond √† la ¬ß7.3 du tutoriel d√©clar√©e non disponible). Saisie manuelle / session de scan √† la place."}
+  ],
+
+  "nutrition": {
+    "cibles_par_defaut": {"energy_kcal": 1100, "proteins_g": 30, "fat_g": 38, "carbohydrates_g": 150, "sugars_g": 35, "salt_g": 2, "fiber_g": 15},
+    "note": "Cibles configurables dans workspace.nutrition_targets. Realis√© converti √† l'assiette des enfants via _menu_nutrition_split(meal_age_targets + replace_for) ‚‚‚Äö¨‚‚Ç¨ù fini le calcul brut 100g par produit. Dashboard raisonne en agr√©g√©, Menus onglet en per_child.",
+    "test_ verrou": "test_menu_nutrition_gauges v√©rifie per_child √‚‚Ç¨‚Äù nb_enfants ‚‚‚Ç¨∞À≈ì totals (au lieu de totals == 102 brut)"
+  },
+
+  "fiche_produit_A8": {
+    "comportement": "Case 'Afficher les sorties' DECOUCH√‚‚Ç¨∞E par d√©faut (sorties cach√©es). 20 mouvements max affich√©s (au-del√†, message 'X mouvement(s) masqu√©(s)' + bouton 'Voir tout').",
+    "modale_movements": "movementsModal (z-index 65, 5xl, 90vh) avec filtres (Type/Du/Au/Recherche note/Prix uniquement/R√©initialiser), tableau avec en-t√™te sticky top-0 et max-h-[60vh] overflow-y-auto, compteur 'X / Y mouvement(s)'.",
+    "test": "test_product_movements_modal_has_scroll_and_filters (test_frontend_real.py, Playwright, actuellement SKIPP√‚‚Ç¨∞ pour cause de cache Playwright)"
+  },
+
+  "consommations_recentes_A7bis": {
+    "statut": "SUPPRIME 03/09/2026 (suite 36) ‚‚‚Äö¨‚‚Ç¨ù bloc HTML + loadRecentMovements() + appel retir√©s de l'onglet Stock. N'avait aucun usage r√©el (vide en permanence)."
+  },
+
+  "bugs_connus": [
+    {"id": "BUG-001", "titre": "CMP = 0 pour produits g/ml", "correction": "R√‚‚Ç¨∞SOLU (Float, arrondi 2 d√©cimales)"},
+    {"id": "BUG-002", "titre": "Quantite fractionnaire rejetee", "correction": "R√‚‚Ç¨∞SOLU (Float)"},
+    {"id": "BUG-003", "titre": "Sauvegarde produit ne change rien", "correction": "R√‚‚Ç¨∞SOLU (try/catch + null-safe)"},
+    {"id": "BUG-004", "titre": "Barcode OFF nutriments vides", "correction": "R√‚‚Ç¨∞SOLU (fallback nutriments_estimated)"},
+    {"id": "BUG-005", "titre": "Tags OFF non mappes non enregistres", "correction": "R√‚‚Ç¨∞SOLU (auto-ajout off_tag_map avec target vide)"},
+    {"id": "BUG-CAR-001", "titre": "Caract√®res sp√©ciaux cassent l'UI", "correction": "R√‚‚Ç¨∞SOLU 27/08/2026 (sanitize complet & < > \" ' + null-safe)"},
+    {"id": "BUG-CMP-002", "titre": "CMP arrondi diff√©rent du th√©orique", "correction": "R√‚‚Ç¨∞SOLU (tol√©rance 0,01 dans test_stock_purchase_recompute_cmp_and_movements)"}
+  ],
+
+  "pieges": [
+    "Ne pas confondre consommation r√©elle (appliqu√©e au stock) et consommation th√©orique (enregistr√©e mais pas encore soustraite).",
+    "Le CMP est fig√© au moment de la consommation ‚‚‚Äö¨‚‚Ç¨ù ne change pas si le CMP du produit √©volue apr√®s.",
+    "Recipe CRUD est read-only : pas de POST/PATCH/DELETE sur les recettes.",
+    "La migration _migrate_menu_per_portion transforme l'ancien format recipe_ids vers le nouveau meals.",
+    "Product.cmp est Float depuis la correction CMP-01 (plus aucun produit g/ml √† CMP=0).",
+    "replace_for est un REMPLACEMENT d'ingr√©dient (enfant allergique), pas une restriction r√©gime. La quantit√© pour l'enfant remplac√© est consomm√©e depuis l'ingr√©dient de remplacement.",
+    "La liste de courses sert pour le pro ET le perso (panier unique). 'Appliquer le menu' ne d√©duit QUE le besoin pro du stock."
+  ]
+}

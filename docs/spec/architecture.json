@@ -1,0 +1,97 @@
+{
+  "module": "Architecture et conventions",
+  "stack": {
+    "backend": "FastAPI + SQLAlchemy + Pydantic ‚‚‚Äö¨‚‚Ç¨ù app/backend/main.py (~12000 lignes, tous les endpoints), database.py (mod√®les + migrations), auth.py (bcrypt, JWT, verrouillage, TOTP), config.py (chemins base), notifications.py (SMTP + SMS), holidays.py (jours f√©ri√©s)",
+    "frontend": "HTML statique + Tailwind compil√© (vendor/tailwind.css) + FontAwesome local (vendor/) ‚‚‚Äö¨‚‚Ç¨ù app/frontend/ : connexion.html, admin.html (~13200 lignes, tout le JS inline), parent.html, tutoriel.html (rend mode_emploi.md)",
+    "base": "SQLite dans %USERPROFILE%/OneDrive/Tool/tool.db (repli app/data/). Variable TOOL_DB_URL pour les tests.",
+    "lanceur": "Demarrer_outil.bat ‚‚‚Ç¨†‚‚Ç¨‚Ñ¢ run_local_https.py (HTTPS 8443, ordinateur + t√©l√©phone ; r√©glage pare-feu : ¬´ Demarrer_outil.bat parefeu ¬ª)"
+  },
+  "regles_critiques": [
+    "JAMAIS de force_reset sur la base r√©elle (donn√©es r√©elles de l'utilisateur)",
+    "Migrations : _apply_column_migrations (database.py) ajoute automatiquement les colonnes manquantes au d√©marrage ‚‚‚Äö¨‚‚Ç¨ù ajouter une colonne au mod√®le SUFFIT",
+    "Tout en FRAN√‚‚Ç¨†AIS (UI, messages, commentaires). Pas d'anglais visible",
+    "Montants en centimes (*_cents)",
+    "Ne PAS recr√©er Invoice/Payment : les r√®glements passent par FamilyPayment (pas de facturation ‚‚‚Äö¨‚‚Ç¨ù d√©cision utilisateur)",
+    "Ne pas r√©√©crire les fichiers UTF-8 via PowerShell (corruption accents) : utiliser les outils d'√©dition",
+    "Pas d'emojis dans les print (encodage cp1252 Windows)",
+    "Compat API : ne jamais changer les champs de /api/* sans mettre √† jour pages ET tests",
+    "Rentabilit√© et CP : bas√©s sur le R√‚‚Ç¨∞ALIS√‚‚Ç¨∞ (contrats r√©els, prorata temps r√©el), jamais sur des projections ann√©e pleine"
+  ],
+  "validation_obligatoire": {
+    "tests": "python -m pytest app/tests -q --ignore=app/tests/test_frontend_real.py --ignore=app/tests/test_js_syntax.py ‚‚‚Äö¨‚‚Ç¨ù depuis la racine du d√©p√¥t, AVANT et APR√À≈ìS chaque modification. 407 tests backend verts attendus (03/09/2026, hors tests navigateur Playwright).",
+    "python": "python -m py_compile sur chaque .py modifi√©",
+    "javascript": "Valider les blocs <script> inline avec esprima (script utilitaire √† r√©cr√©er si absent : extraire les blocs script des HTML et les parser). 1 erreur PR√‚‚Ç¨∞-EXISTANTE connue dans admin.html (bloc calendrier)."
+  },
+  "auth": {
+    "login": "POST /auth/login (PAS /api/login)",
+    "token": "JWT dans sessionStorage, header Authorization: Bearer",
+    "demo": "admin assistante@outil.local / admin123 ; parents jean.martin@example.com / TempPass123!, sarah.dubois@example.com / TempPass456!, marc.lefebvre@example.com / TempPass789!",
+    "2fa": "TOTP optionnel (pyotp)"
+  },
+  "endpoints_speciaux": {
+    "GET /api/public/config": "SANS auth ‚‚‚Äö¨‚‚Ç¨ù nom + ic√¥ne de l'outil pour la page de connexion",
+    "GET /api/public/version": "SANS auth ‚‚‚Äö¨‚‚Ç¨ù version semver de l'outil (app/backend/__version__.py)",
+    "POST /api/admin/reset": "Zone de danger : purge m√©tier, garde workspace + admin + off_tag_map + off_target_rules + product_natures (parametres de mapping conserves)",
+    "GET /api/present-children": "Liste enfants pr√©sents pour une date (Attendance.check_in != null)",
+    "GET /api/menus/breakdown": "R√©partition menu par enfant pr√©sent pour un jour donn√©",
+    "GET /api/menus/shopping-list": "Liste de courses semaine ISO ‚‚‚Äö¨‚‚Ç¨ù enfants point√©s + foyer (proportion repas, replace_for inclus, safety_stock si defini)",
+    "GET /api/menus/shopping-list-period": "Liste de courses sur p√©riode libre ‚‚‚Äö¨‚‚Ç¨ù utilise planning theorique (foyer inFormatif)",
+    "POST /api/menus/meal": "DELETE d'un seul type de repas (year+week+day_of_week+meal_type) sans toucher les autres",
+    "GET /api/admin/export": "Export complet ZIP JSON de toutes les tables m√©tier",
+    "GET /api/admin/export/csv": "Export CSV familles/enfants/paiements",
+    "GET /api/admin/stats/summary": "Statistiques tableau de bord (familles, enfants, pointages, menus, impay√©s)",
+    "GET /api/annual-recap/export-pdf": "PDF r√©capitulatif annuel (immobilisations, CP, rentabilite)",
+    "POST /api/admin/import": "Restore depuis ZIP (admin-only)",
+    "POST /api/simulate-cout-employeur": "Proxy URSSAF cout employeur (test-coverage par mock)",
+    "GET /api/families/{id}/payment-certificate/{year}": "PDF attestation annuelle de paiement (cr√©dit d'imp√¥t)",
+    "GET /api/families/{id}/indirect-cost": "Couts indirects par mois (POST/DELETE legacy + POST/DELETE/GET par id)",
+    "GET /api/holidays": "Jours f√©ri√©s fran√ßais (m√©tropole/Alsace-Moselle), avec config workspace",
+    "GET /api/conges/forecast": "Projection CP fin d'exercice (rythme actuel)",
+    "GET /api/stock/movements": "Mouvements stock r√©cents globaux",
+    "GET /api/parent/showcase": "Vitrine parent (lecture seule, auth requise, SANS admin-only) ‚‚‚Äö¨‚‚Ç¨ù affich√© dans l'onglet Pr√©sentation de parent.html",
+    "GET /api/parent/showcase/projet-accueil": "Visualisation du projet d'accueil (PDF) en lecture seule ‚‚‚Äö¨‚‚Ç¨ù data URI inline ou fichier d√©pos√© dans documents/ (anti path-traversal)",
+    "GET /api/parent/themes": "Th√®mes actifs ou √† venir (parent, lecture seule)",
+    "GET /api/parent/agenda": "Calendrier √† venir (parent, 12 semaines par defaut)",
+    "GET /api/parent/agenda-month": "Calendrier mensuel parent (carnet = copie calendrier global) : par jour iso_week, holiday, present_count, themes (nom+couleur+description), activities (generales+famille), menus du jour",
+    "GET/POST/PATCH/DELETE /api/children/{id}/contacts": "CRUD contacts autoris√©s/urgence pour un enfant",
+    "POST/GET/DELETE /api/scan-sessions + PATCH /api/scan-sessions/{id}/items/{item_id}": "Session de scan code-barres (cam√©ra + manuelle + enrichissement OFF + validation)"
+  },
+  "table_off_unique": {
+    "modele": "Workspace.off_tag_map (JSON, list[{off_tag, target, category}])",
+    "categories": ["label", "allergene", "regime", "nature"],
+    "remplacement_legacy": "Workspace.allergen_tag_map + Workspace.product_nature_map (ancienne double table) sont obsoletes ; _get_off_tag_map fusionne encore les anciennes pour la retrocompatibilite",
+    "auto_propagation": "_apply_off_mapping ajoute les tags non mappes avec target vide lors d'une recherche OFF reussie ; propagation sur tous les produits via off_raw au PUT /api/settings"
+  },
+  "securite": {
+    "isolation_parents": "get_present_children (main.py L7519) et get_menu_breakdown (main.py L10674) filtree par current_user.family_id pour les parents ; admin voit tout",
+    "anti_path_traversal": "download_regulatory_attachment verifie path.resolve().relative_to(docs_dir)",
+    "settings_secrets": "GET /api/settings ne renvoie PAS smtp_user/smtp_password/smtp_from (renvoie smtp_configured: bool uniquement) ; les inputs SMTP sont vides a l'ouverture et n'envoient au backend que si l'utilisatrice saisit une nouvelle valeur",
+    "rate_limiter": "5 tentatives/5min par IP+email (auth.py)"
+  },
+  "patterns": [
+    "Une session DB par requ√™te : db = get_session() / try / finally db.close()",
+    "Endpoints admin : Depends(get_admin_user) ; endpoints parent : get_current_user + v√©rification family_id",
+    "Toute donn√©e m√©tier p√©riodis√©e (d√©but/fin) : tarifs par p√©riode (FamilyTariff), contrats",
+    "Bar√®mes l√©gaux dat√©s en JSON configurable (workspace.cmg_bareme_json), jamais en constantes"
+  ],
+  "dependances": "requirements.txt racine : fastapi (implicite via uvicorn), SQLAlchemy, bcrypt, pyjwt, reportlab (PDF), openpyxl, pyotp (2FA), pypdf (import PDF), requests",
+  "bugs_transverses": [
+    "BUG-005 RESOLU : _apply_off_mapping persiste desormais les tags non mappes avec target vide dans off_tag_map (lors d'une recherche OFF reussie). Uniquation par distinct() a la validation de la session de scan pour eviter les doublons.",
+    "BUG-007 RESOLU : editGuardian met a jour GUARDIAN_FAMILY_ID (admin.html), contact 2 fonctionne.",
+    "BUG-RESOLU login FR : 6 messages de login traduits en FRAN√‚‚Ç¨†AIS le 31/08/2026 (rate-limit, email/mot de passe invalides, compte verrouill√©/inactif, mot de passe expir√©). La r√®gle ¬´ tout en fran√ßais ¬ª est respect√©e au login.",
+    "BUG-RESOLU admin.html syntaxe : accolade fermante } ajoutee dans escapeAttr (admin.html L2337) ‚‚‚Äö¨‚‚Ç¨ù V8 accepte maintenant le script, acorn l'acceptait deja mais V8 refusait.",
+    "BUG-RESOLU chargement infini admin : declarations let dashboardLoading/agendaRendering/familiesLoading dupliquees supprimees (admin.html). Le serveur uvicorn detectait l'erreur JS et le loader restait visible indefiniment.",
+    "BUG-RESOLU page famille casse : references famPenalty/penalty_fees retirees (admin.html reset 3025, lecture 3043, payload 3072) ‚‚‚Äö¨‚‚Ç¨ù _strip_accents ne normalise plus les noms a la sauvegarde, uniquement a la comparaison.",
+    "BUG-RESOLU Proportions repas a 0 impossible : WorkspaceSettingsUpdate utilise Optional[int] = None (au lieu de 2/1) pour meal_adult_count et meal_assmat_children_count. La sauvegarde partielle ne reecrase plus la valeur 0."
+  ],
+  "modeles_ajoutes": [
+    "AuthorizedContact : contacts autorises/urgence par enfant (workspace_id, child_id, first_name, last_name, phone, relationship, notes)",
+    "credit_impot_cents sur Devis : 50% du reste a charge, divise par 2 si garde_alternee",
+    "Product.safety_stock (Float, nullable) : seuil minimum par produit pour la liste de courses (A.9)",
+    "Product.off_raw (JSON, nullable) : stockage des donnees brutes OFF (labels_tags, allergens_tags, restrictions_tags, nutriments, nutriscore_grade, nova_group, ecoscore_grade, ingredients_text, brands_tags) pour la re-application _apply_off_mapping() au PUT /api/settings",
+    "FamilyPayment.credit_impot (calcule) : 50% reste a charge, expose dans l'attestation annuelle PDF",
+    "Workspace.meal_adult_count, meal_assmat_children_count, meal_adult_ratio : proportions repas (courses perso) ‚‚‚Äö¨‚‚Ç¨ù Optional[int] = None pour autoriser le 0 (BUG fix 30/08/2026)",
+    "Workspace.cout_horaire_reference_cents : CHR (defaut 485) entre dans la formule CMG simplifiee du 30/08/2026",
+    "Workspace.showcase_* (9 champs) : slogan, missions, services, horaires, pourquoi_moi, hero_image, projet_accueil_pdf, etc. ‚‚‚Äö¨‚‚Ç¨ù backend + onglet Pr√©sentation parent.html faits (suite 47e)"
+  ]
+}

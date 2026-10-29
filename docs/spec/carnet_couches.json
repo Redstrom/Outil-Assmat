@@ -1,0 +1,67 @@
+{
+  "module": "Carnet de correspondance et Couches",
+  "description": "Journal de bord quotidien par enfant : sommeil, activit√©s, repas, hygi√®ne, comportement, couches structur√©es, photos, m√©dicaments.",
+  "carnet": {
+    "modeles": {
+      "DailyLog": "id, child_id, date (unique par enfant/date), sleep, activity, meals, hygiene, behavior, note (libre), diapers (JSON), updated_at",
+      "ChildPhoto": "workspace_id, child_id, date, filename, stored_name, content_type, size_bytes (max 10 Mo)",
+      "Medication": "workspace_id, child_id, date, time (HH:MM), name, dosage, reason, notes, given (bool), parent_validated (bool)"
+    },
+    "format_diapers": {
+      "description": "Tableau JSON d'objets structur√©s",
+      "champs": {
+        "time": "HH:MM",
+        "kind": "\"urine\" | \"selles\"",
+        "texture": "\"liquide\" | \"molles\" | \"normales\" | \"p√¢teuses\" | \"dures\" (uniquement si kind=selles)",
+        "color": "\"jaune\" | \"brune\" | \"verd√¢tre\" | \"blanche\" | \"rose\" (uniquement si kind=urine)",
+        "irritation": "bool",
+        "note": "string (pr√©-remplie selon les r√®gles, √©ditable)"
+      }
+    }
+  },
+  "regles_alerte_couches": {
+    "niveau_urgent": "TOUT urgent d√©clenche un badge rouge. Escalade nouveau-n√© : selles liquides < 1 mois, p√¢teuses < 2 semaines.",
+    "niveau_eleve": "Selles p√¢teuses > 5/jour, molles > 8/jour, selles dures < 1/jour sur 2+ jours, urine rose/rouge > 12 mois, urine rose b√©nigne ‚‚‚Ç¨∞§ 3 mois (‚‚‚Ç¨†‚‚Ç¨‚Ñ¢ note auto 'rose b√©nigne fr√©quente chez les nourrissons, Normal sauf si accompagn√© de fi√®vre')",
+    "niveau_moyen": "Selles molles > 4/jour, p√¢teuses > 3/jour, irritation + selles > 2/jour",
+    "badge_affichage": "Niveau + emoji + nombre d'alertes au moment de l'enregistrement",
+    "note_pre_remplie": "Automatiquement ajout√©e au champ note du diaper_entry au moment de la d√©tection. L'utilisateur peut la modifier.",
+    "_urine_color_rules": "jaune p√¢le ‚‚‚Ç¨†‚‚Ç¨‚Ñ¢ OK, jaune fonc√© ‚‚‚Ç¨†‚‚Ç¨‚Ñ¢ hydratation, rose b√©nigne ‚‚‚Ç¨∞§ 3 mois ‚‚‚Ç¨†‚‚Ç¨‚Ñ¢ NORMAL, rose/rouge > 3 mois ‚‚‚Ç¨†‚‚Ç¨‚Ñ¢ urgent",
+    "_selles_texture_rules": "liquide ‚‚‚Ç¨†‚‚Ç¨‚Ñ¢ URGENT si < 1 mois, p√¢teuses ‚‚‚Ç¨†‚‚Ç¨‚Ñ¢ eleve si > 5/jour ou < 2 semaines, normales ‚‚‚Ç¨†‚‚Ç¨‚Ñ¢ OK, molles ‚‚‚Ç¨†‚‚Ç¨‚Ñ¢ eleve si > 8/jour, dures ‚‚‚Ç¨†‚‚Ç¨‚Ñ¢ eleve si < 1/jour sur 2+ jours",
+    "seuil_alertes_affichage": "Nombre max d'alertes √† afficher dans l'UI (par d√©faut 10)"
+  },
+  "medicaments": {
+    "creation": "POST /api/medications ‚‚‚Äö¨‚‚Ç¨ù date, heure, nom, dosage, raison, notes, given",
+    "validation_parent": "POST /api/medications/{id}/validate ‚‚‚Äö¨‚‚Ç¨ù parent coche/d√©coche. Champ parent_validated.",
+    "retrait": "Suppression si non valid√© par le parent. Si valid√©, modification possible."
+  },
+  "endpoints_carnet": [
+    {"method": "GET", "route": "/api/daily-logs", "description": "Lecture carnet (date ou mois)"},
+    {"method": "POST", "route": "/api/daily-logs", "description": "Upsert carnet (admin only)"},
+    {"method": "POST", "route": "/api/daily-logs/photos", "description": "Upload photo (max 10 Mo, jpg/png/webp/gif) ‚‚‚Äö¨‚‚Ç¨ù SECURITE : photo par enfant/date, acc√®s admin ou parent du bon family_id"},
+    {"method": "GET", "route": "/api/daily-logs/photos", "description": "Liste photos par date"},
+    {"method": "GET", "route": "/api/daily-logs/photos/{id}/file", "description": "Servir l'image"},
+    {"method": "DELETE", "route": "/api/daily-logs/photos/{id}"}
+  ],
+  "endpoints_medicaments": [
+    {"method": "GET", "route": "/api/medications"},
+    {"method": "POST", "route": "/api/medications"},
+    {"method": "PATCH", "route": "/api/medications/{id}"},
+    {"method": "POST", "route": "/api/medications/{id}/validate"},
+    {"method": "DELETE", "route": "/api/medications/{id}"}
+  ],
+  "endpoints_activites": [
+    {"method": "GET", "route": "/api/activities"},
+    {"method": "POST", "route": "/api/activities"},
+    {"method": "GET", "route": "/api/activities/global"},
+    {"method": "GET", "route": "/api/activities/realise"},
+    {"method": "GET", "route": "/api/activities/pointage", "description": "Planning d√©taill√© d'une date (utilis√© par le menu contextuel calendrier)"},
+    {"method": "POST", "route": "/api/activities/pointage", "description": "Sauvegarde pointage"}
+  ],
+  "onglet_carnet_supprime": "Suite 23/08/2026 : l'onglet Carnet a √©t√© RETIR√‚‚Ç¨∞ de la navigation sidebar de admin.html. Le bouton 'Carnet du jour' a √©t√© retir√© des pointages. Les donn√©es restent accessibles via parent.html (vue parent, en lecture seule par enfant/date).",
+  "pieges": [
+    "Le format diapers est un JSON brut dans DailyLog.diapers ‚‚‚Äö¨‚‚Ç¨ù pas de mod√®le s√©par√©.",
+    "La texture n'est pertinente QUE pour les selles. La color n'est pertinente QUE pour les urine.",
+    "La note pr√©-remplie est √‚‚Ç¨∞DITABLE : l'utilisateur peut la modifier ou la supprimer.",
+    "Pas de syst√®me d'escalade automatique : les alertes sont calcul√©es au moment de l'affichage (pas de webhook/notification)."
+  ]
+}
